@@ -1,8 +1,8 @@
 const vm=require('vm'),fs=require('fs'),assert=require('assert');
 const path=require('path');const root=path.resolve(__dirname,'..');
-const noop=()=>{};const c=new Proxy({}, {get:(t,k)=>t[k]||noop,set:(t,k,v)=>(t[k]=v,true)});const stat=new Map();const get=s=>{if(!stat.has(s))stat.set(s,{innerHTML:'',textContent:'',value:'',classList:{add:noop,remove:noop,toggle:noop},getContext:()=>c,getBoundingClientRect:()=>({width:393,height:450,x:0,y:0}),addEventListener:noop,checkValidity:()=>true});return stat.get(s)};
-let local={};let sandbox={console,document:{querySelector:s=>get(s),querySelectorAll:()=>[]},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{},location:{protocol:'file:'},ResizeObserver:class{observe(){}},devicePixelRatio:1,setTimeout:noop,clearTimeout:noop,Math,Date,crypto:require('crypto').webcrypto};
-vm.createContext(sandbox);for(const n of ['geometry.js','app.js','ifc.js','editor2.js']){let code=fs.readFileSync(path.join(root,n),'utf8').replace('startEditor();','');vm.runInContext(code,sandbox,{filename:n})}const run=x=>vm.runInContext(x,sandbox);
+const noop=()=>{};const c=new Proxy({measureText:t=>({width:String(t).length*6})}, {get:(t,k)=>t[k]||noop,set:(t,k,v)=>(t[k]=v,true)});const stat=new Map();const get=s=>{if(!stat.has(s))stat.set(s,{innerHTML:'',textContent:'',value:'',classList:{add:noop,remove:noop,toggle:noop},getContext:()=>c,getBoundingClientRect:()=>({width:393,height:450,x:0,y:0}),addEventListener:noop,checkValidity:()=>true});return stat.get(s)};
+let local={};let sandbox={console,document:{querySelector:s=>get(s),querySelectorAll:()=>[]},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{},location:{protocol:'file:'},ResizeObserver:class{observe(){}},devicePixelRatio:1,setTimeout:noop,clearTimeout:noop,Math,Date,TextEncoder,atob,crypto:require('crypto').webcrypto};
+vm.createContext(sandbox);for(const n of ['geometry.js','geometry3.js','app.js','ifc.js','editor2.js','editor3.js','pdf.js']){let code=fs.readFileSync(path.join(root,n),'utf8').replace('startEditor();','');vm.runInContext(code,sandbox,{filename:n})}const run=x=>vm.runInContext(x,sandbox);
 run("project=fresh(); project.items.push({...CAT[0],id:'a',x:.5,y:.5,rot:0},{...CAT[2],id:'b',x:2,y:1.5,rot:0}); project.pipes.push({id:'c',system:'supply',diameter:25,z:1,orth:true,points:[{x:0,y:0,item:'a',side:2},{x:0,y:0,item:'b',side:2}]});");
 assert.equal(run('elbows(project.pipes[0])'),1);let before=run('length(project.pipes[0])');assert(before>0);run("project.items[1].x+=.5");assert(Math.abs(run('length(project.pipes[0])')-before-.5)<1e-8);assert(run('valid(clone(project))'));
 run("project.pipes=[];project.items=[];project.pipes.push({id:'rise',system:'supply',diameter:25,z:.5,orth:true,points:[G.p(1,1,.5),G.p(1,1,1.5),G.p(2,1,1.5)]})");
@@ -22,6 +22,21 @@ run('view="elev";draw();');
 const ifc=run('makeIfc(project)');const defined=new Set([...ifc.matchAll(/^#(\d+)=/gm)].map(x=>x[1]));for(const m of ifc.matchAll(/#(\d+)/g))assert(defined.has(m[1]));assert(ifc.includes('IFCPIPESEGMENT')&&ifc.includes('IFCPIPEFITTING')&&ifc.includes('IFCBOILER')&&ifc.includes("FILE_SCHEMA(('IFC4'))"));
 run('commit();project.room.w=8;undo();');assert.equal(run('project.room.w'),4.2);run('undo(true)');assert.equal(run('project.room.w'),8);
 run('save()');assert(JSON.parse(local['engineer-v1']).items.length===3);
-for(const mode of ['room','equipment','pipe','3d','spec']) {run('mode='+JSON.stringify(mode)+';selected=null;panel()');assert(get('#panel').innerHTML.length>100)}
+for(const mode of ['room','equipment','pipe','measure','3d','spec']) {run('mode='+JSON.stringify(mode)+';selected=null;panel()');assert(get('#panel').innerHTML.length>100)}
 run("mode='equipment';selected='boiler';panel()");assert(get('#panel').innerHTML.includes('Патрубки'));run("mode='pipe';selected='rise';panel()");assert(get('#panel').innerHTML.includes('Сохранить узел'));
 console.log('PASS: v0.1 compatibility; 3D length and bends; branch/reducer; collision; editable port elevation; model canvas render 2D, 3D, elevation; IFC references; undo/redo; storage; UI markup');
+
+run("project=fresh();project.pipes.push({id:'host',system:'supply',diameter:25,z:1,orth:true,points:[G.p(.5,1,1),G.p(3.5,1,1)]},{id:'child',system:'supply',diameter:25,z:1,orth:true,points:[{...G.p(2,1,1),link:{pipe:'host',t:.5}},G.p(2,2,1)]});");
+assert.equal(run("routeGeometry(pipe('child'))[0].x"),2);
+run("pipe('host').points[1].x=3");assert.equal(run("routeGeometry(pipe('child'))[0].x"),1.75);
+assert(run('valid(clone(project))'));
+run("project.items.push({...CAT.find(c=>c.type==='coupling'),id:'mounted',x:0,y:0,rot:0,mount:{pipe:'host',t:.7}});syncMounts()");
+assert.equal(run("item('mounted').rot"),0);assert(run("mountInfo(item('mounted')).ok"));assert(run("cutRuns(pipe('host')).reduce((a,b)=>a+b.cut,0)<length(pipe('host'))-0.1"));
+run("project.takeout={tee:50};");let withTrim=run('cutSummary().total');run("project.takeout.tee=70");assert(run('cutSummary().total')<withTrim);
+run("const savedAssembly=captureAssembly(['mounted'],['host','child'],'Испытательный узел');");assert(run('savedAssembly.items.length===1&&savedAssembly.pipes.length===2'));
+run("project=fresh();insertAssembly(savedAssembly,.2,.3,.2);");assert.equal(run('project.items.length'),1);assert.equal(run('project.pipes.length'),2);assert(run('project.pipes[1].points[0].link.pipe===project.pipes[0].id'));assert(run('valid(clone(project))'));
+run("detachPipe(project.pipes[0])");assert(run('!project.items[0].mount&&!project.pipes[0].points[0].link'));assert(run('valid(clone(project))'));
+run("project=fresh();project.items.push({...CAT[0],id:'measure',x:.5,y:.5,rot:0});targetMove(dimTarget('measure'),G.p(.7,.8,1.1));");assert.equal(run("item('measure').x"),.7);
+run("mode='measure';measureA='measure';view='2d';draw();");assert(run('dimHits.length===2'));
+const b=run("pdfBytes([{w:1,h:1,bytes:Uint8Array.from([255,216,255,217])}])");assert(Buffer.from(b).toString().startsWith('%PDF-1.4'));assert(Buffer.from(b).toString().includes('/Count 1'));
+console.log('PASS v0.3: persistent junction, mounted fitting, trimming, assembly capture/insertion/remapping, deletion, dimensions, PDF container');
