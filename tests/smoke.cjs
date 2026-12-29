@@ -2,7 +2,7 @@ const vm=require('vm'),fs=require('fs'),assert=require('assert');
 const path=require('path');const root=path.resolve(__dirname,'..');
 const noop=()=>{};const c=new Proxy({measureText:t=>({width:String(t).length*6})}, {get:(t,k)=>t[k]||noop,set:(t,k,v)=>(t[k]=v,true)});const stat=new Map();const get=s=>{if(!stat.has(s))stat.set(s,{innerHTML:'',textContent:'',value:'',classList:{add:noop,remove:noop,toggle:noop},getContext:()=>c,getBoundingClientRect:()=>({width:393,height:450,x:0,y:0}),addEventListener:noop,checkValidity:()=>true});return stat.get(s)};
 let local={};let sandbox={console,document:{querySelector:s=>get(s),querySelectorAll:()=>[]},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{},location:{protocol:'file:'},ResizeObserver:class{observe(){}},devicePixelRatio:1,setTimeout:noop,clearTimeout:noop,Math,Date,TextEncoder,atob,crypto:require('crypto').webcrypto};
-vm.createContext(sandbox);for(const n of ['geometry.js','geometry3.js','app.js','ifc.js','editor2.js','editor3.js','pdf.js']){let code=fs.readFileSync(path.join(root,n),'utf8').replace('startEditor();','');vm.runInContext(code,sandbox,{filename:n})}const run=x=>vm.runInContext(x,sandbox);
+vm.createContext(sandbox);for(const n of ['passport-data.js','geometry.js','geometry3.js','app.js','ifc.js','editor2.js','editor3.js','pdf.js','passport-ui.js']){let code=fs.readFileSync(path.join(root,n),'utf8').replace('startEditor();','');vm.runInContext(code,sandbox,{filename:n})}const run=x=>vm.runInContext(x,sandbox);
 run("project=fresh(); project.items.push({...CAT[0],id:'a',x:.5,y:.5,rot:0},{...CAT[2],id:'b',x:2,y:1.5,rot:0}); project.pipes.push({id:'c',system:'supply',diameter:25,z:1,orth:true,points:[{x:0,y:0,item:'a',side:2},{x:0,y:0,item:'b',side:2}]});");
 assert.equal(run('elbows(project.pipes[0])'),1);let before=run('length(project.pipes[0])');assert(before>0);run("project.items[1].x+=.5");assert(Math.abs(run('length(project.pipes[0])')-before-.5)<1e-8);assert(run('valid(clone(project))'));
 run("project.pipes=[];project.items=[];project.pipes.push({id:'rise',system:'supply',diameter:25,z:.5,orth:true,points:[G.p(1,1,.5),G.p(1,1,1.5),G.p(2,1,1.5)]})");
@@ -40,3 +40,14 @@ run("project=fresh();project.items.push({...CAT[0],id:'measure',x:.5,y:.5,rot:0}
 run("mode='measure';measureA='measure';view='2d';draw();");assert(run('dimHits.length===2'));
 const b=run("pdfBytes([{w:1,h:1,bytes:Uint8Array.from([255,216,255,217])}])");assert(Buffer.from(b).toString().startsWith('%PDF-1.4'));assert(Buffer.from(b).toString().includes('/Count 1'));
 console.log('PASS v0.3: persistent junction, mounted fitting, trimming, assembly capture/insertion/remapping, deletion, dimensions, PDF container');
+
+const sample="Width 480 mm\nDepth 350 mm\nHeight 760 mm\nPort X Y Z (mm) Thread DN\nSupply 80 175 0 G 3/4 DN20\nReturn 180 175 0 G 1/2 DN15";
+const parsed=run('ppReadText('+JSON.stringify(sample)+')');assert.deepEqual(JSON.parse(JSON.stringify(parsed.dims)),{x:480,y:350,z:760});assert.equal(parsed.rows.length,2);assert.equal(parsed.rows[0].x,80);assert.equal(parsed.rows[0].thread,'G 3/4');assert.equal(parsed.rows[1].diam,15);
+const rows=run('ppReadText("Подача X=48 мм Y=100 мм Z=0 мм G ¾ DN20 внутренняя").rows');assert.equal(rows[0].x,48);assert.equal(rows[0].thread,'G 3/4');assert.equal(rows[0].gender,'female');assert.equal(run('ppThreads("R 1 1/4; Rp 1/2; M22×1,5; 3/4\\"").length'),4);
+assert.equal(run('ppReadText("55 65 80 G 3/4").rows[0].x'),null);
+run("project=fresh();project.items.push({...CAT[0],id:'passport-boiler',x:.5,y:.5,rot:0});");
+const e=run("item('passport-boiler')");sandbox.testDraft={useDims:false,replace:false,rows:[{name:'Подача',x:80,y:175,z:0,thread:'G 3/4',diam:20,gender:'female',dir:'-z',target:'0',checked:true}]};const result=run("ppPrepare(item('passport-boiler'),testDraft,true)");assert.equal(result.ports[0].thread,'G 3/4');assert(Math.abs(result.ports[0].x-80/480)<1e-8);assert.equal(result.ports.length,4);run("Object.assign(item('passport-boiler'),ppPrepare(item('passport-boiler'),testDraft,true))");assert(run('valid(clone(project))'));assert(run("passportPortRows()[0].thread.includes('G 3/4')"));
+assert.throws(()=>run("ppPrepare(item('passport-boiler'),{...testDraft,replace:true},true)"));
+assert.throws(()=>run("ppPrepare(item('passport-boiler'),{...testDraft,rows:[{...testDraft.rows[0],x:9999}]},false)"));
+const uv=run("ppProject(ppCalibrate({x:.1,y:.1},{x:.5,y:.1},{x:.1,y:.5},400,200),{x:.3,y:.3})");assert(Math.abs(uv.u-200)<1e-8&&Math.abs(uv.v-100)<1e-8);
+console.log('PASS v0.4: OCR coordinate table, thread / DN / gender, no blind coordinate extraction, index retention, validation, photo calibration, passport schedule');
