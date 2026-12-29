@@ -1,0 +1,83 @@
+/* Shared geometry for the model, collision checks and IFC4 export. Units: metres. */
+'use strict';
+const FITTINGS=[
+ ['elbow45','Отвод 45°',.12,.12,.08,.9,'#b99a65','∠'],['elbow90','Отвод 90°',.13,.13,.08,.9,'#b99a65','└'],
+ ['tee','Тройник',.18,.13,.08,.9,'#b99a65','┬'],['coupling','Муфта',.12,.07,.07,.9,'#b99a65','═'],
+ ['reducer','Переходник',.15,.09,.09,.9,'#b99a65','▷'],['union','Американка',.14,.095,.095,.9,'#b99a65','≡'],
+ ['checkValve','Обратный клапан',.16,.09,.12,.9,'#b99a65','▷'],['safety','Группа безопасности',.32,.19,.25,1.3,'#c7a773','⊕']
+];
+const G={
+ add:(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z}),sub:(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),
+ mul:(a,k)=>({x:a.x*k,y:a.y*k,z:a.z*k}),dot:(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,
+ cross:(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}),
+ norm:a=>Math.hypot(a.x,a.y,a.z),distance:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),
+ unit:a=>G.mul(a,1/(G.norm(a)||1)),p:(x,y,z)=>({x,y,z}),lerp:(a,b,t)=>G.add(a,G.mul(G.sub(b,a),t))
+};
+const FIT_TYPES=new Set(FITTINGS.map(x=>x[0]));
+const portDef=(name,x,y,z,dir,diam=25)=>({name,x,y,z,dir,diam});
+// Coordinates in relative unrotated equipment bounds. These are editable generic templates, not manufacturer data.
+function defaultPorts(e){
+ const p=portDef;
+ switch(e.type){
+ case 'boiler':return [p('Подача',.18,.5,0,'-z'),p('Обратка',.40,.5,0,'-z'),p('ХВС',.62,.5,0,'-z',20),p('ГВС',.84,.5,0,'-z',20)];
+ case 'floorBoiler':return [p('Подача',.25,1,.8,'+y'),p('Обратка',.75,1,.25,'+y')];
+ case 'tank':return [p('Верхний патрубок',.5,1,.85,'+y'),p('Нижний патрубок',.5,1,.2,'+y')];
+ case 'expansion':return [p('Патрубок',.5,.5,0,'-z')];
+ case 'pump':case 'separator':return [p('Верх',.5,.5,1,'+z'),p('Низ',.5,.5,0,'-z')];
+ case 'manifold':return [p('Вход',0,.5,.5,'-x'),p('Выход справа',1,.5,.5,'+x'),...([.18,.39,.61,.82].map((x,i)=>p('Отвод '+(i+1),x,.5,0,'-z',20)))];
+ case 'elbow90':return [p('Вход',0,.5,.5,'-x'),p('Выход',.5,1,.5,'+y')];
+ case 'elbow45':return [p('Вход',0,.35,.5,'-x'),p('Выход',1,.85,.5,'+x')];
+ case 'tee':return [p('Вход',0,.5,.5,'-x'),p('Выход',1,.5,.5,'+x'),p('Отвод',.5,1,.5,'+y')];
+ case 'reducer':return [p('Вход',0,.5,.5,'-x',32),p('Выход',1,.5,.5,'+x',20)];
+ case 'coupling':case 'union':case 'checkValve':case 'valve':case 'filter':return [p('Вход',0,.5,.5,'-x'),p('Выход',1,.5,.5,'+x')];
+ case 'safety':return [p('Вход',.5,.5,0,'-z')];
+ case 'sink':return [p('ХВС',.2,.5,0,'-z',15),p('ГВС',.8,.5,0,'-z',15),p('Слив',.5,.5,0,'-z',50)];
+ case 'drain':return [p('Слив',.5,.5,0,'-z',50)];
+ case 'cabinet':return [];
+ default:return [p('Вход',0,.5,.5,'-x'),p('Выход',1,.5,.5,'+x')];
+ }
+}
+function portsOf(e){return Array.isArray(e.ports)?e.ports:defaultPorts(e)}
+function localPoint(e,x,y,z){switch(e.rot%4){case 1:return G.p(e.x+e.d-y,e.y+x,e.z+z);case 2:return G.p(e.x+e.w-x,e.y+e.d-y,e.z+z);case 3:return G.p(e.x+y,e.y+e.w-x,e.z+z);default:return G.p(e.x+x,e.y+y,e.z+z)}}
+function worldPort(e,i){const p=portsOf(e)[i];if(!p)return null;return {...localPoint(e,p.x*e.w,p.y*e.d,p.z*e.h),item:e.id,port:i}}
+function worldDirection(e,i){const dir=portsOf(e)[i]?.dir||'+z';const sign=dir[0]==='-'?-1:1;const a=G.p(dir[1]==='x'?sign:0,dir[1]==='y'?sign:0,dir[1]==='z'?sign:0);for(let n=0;n<e.rot;n++){const x=a.x;a.x=-a.y;a.y=x}return a}
+function nodePoint(v,r){const e=v.item&&item(v.item);if(e&&Number.isInteger(v.port)){const p=worldPort(e,v.port);if(p)return p}if(e){const b=bounds(e),a=[G.p(e.x+b.w/2,e.y,r.z??0),G.p(e.x+b.w,e.y+b.d/2,r.z??0),G.p(e.x+b.w/2,e.y+b.d,r.z??0),G.p(e.x,e.y+b.d/2,r.z??0)];return a[v.side??2]||a[2]}return G.p(v.x,v.y,v.z??r.z??pipeZ)}
+function routeGeometry(r){
+ const base=[];r.points.forEach((v,i)=>{const p=nodePoint(v,r),e=v.item&&item(v.item);if(e&&Number.isInteger(v.port)){const d=worldDirection(e,v.port),stub=G.add(p,G.mul(d,Math.max(.035,r.diameter/1000*2)));if(i===r.points.length-1)base.push(stub);base.push(p);if(i===0)base.push(stub)}else base.push(p)});let out=[];
+ for(const p of base){const a=out.at(-1);if(a&&r.orth){
+ // Orthogonal horizontal runs then vertical riser. For a terminal with Z direction, riser ends at that port.
+ if(Math.abs(a.x-p.x)>1e-7)out.push(G.p(p.x,a.y,a.z));
+ const b=out.at(-1);if(Math.abs(b.y-p.y)>1e-7)out.push(G.p(p.x,p.y,b.z));
+ }out.push(G.p(p.x,p.y,p.z))}
+ return out.filter((p,i)=>!i||G.distance(p,out[i-1])>1e-6);
+}
+function routeBends(r){const p=routeGeometry(r),out=[];for(let i=1;i<p.length-1;i++){const u=G.unit(G.sub(p[i],p[i-1])),v=G.unit(G.sub(p[i+1],p[i])),a=Math.acos(Math.max(-1,Math.min(1,G.dot(u,v))))*180/Math.PI;if(a>1)out.push({p:p[i],a:p[i-1],b:p[i+1],angle:a,diam:r.diameter,system:r.system})}return out}
+function segments(r){const p=routeGeometry(r);return p.slice(1).map((b,i)=>({a:p[i],b,r,i,n:p.length-1}))}
+function closestPoint(p,a,b){const v=G.sub(b,a),t=Math.max(0,Math.min(1,G.dot(G.sub(p,a),v)/(G.dot(v,v)||1)));return {p:G.lerp(a,b,t),t}}
+function segmentDistance(a,b,c,d){ // closest points on two finite segments
+ const u=G.sub(b,a),v=G.sub(d,c),w=G.sub(a,c),A=G.dot(u,u),B=G.dot(u,v),C=G.dot(v,v),D=G.dot(u,w),E=G.dot(v,w),den=A*C-B*B;let s=den>1e-12?Math.max(0,Math.min(1,(B*E-C*D)/den)):0;let t=C? (B*s+E)/C:0;if(t<0){t=0;s=A?Math.max(0,Math.min(1,-D/A)):0}else if(t>1){t=1;s=A?Math.max(0,Math.min(1,(B-D)/A)):0}return {d:G.distance(G.lerp(a,b,s),G.lerp(c,d,t)),s,t}}
+function joints(routes){const ss=routes.flatMap(segments),out=new Map(),tol=.002;for(const r of routes){const pp=routeGeometry(r);if(pp.length<2)continue;for(const p of [pp[0],pp.at(-1)]){for(const s of ss){if(s.r===r||s.r.system!==r.system)continue;const q=closestPoint(p,s.a,s.b);if(G.distance(p,q.p)>tol)continue;const interior=q.t>tol/G.distance(s.a,s.b)&&q.t<1-tol/G.distance(s.a,s.b);const reducer=r.diameter!==s.r.diameter;const type=interior?(reducer?'Тройник переходной':'Тройник'):(reducer?'Переходник':'Муфта');const key=[r.system,...['x','y','z'].map(k=>Math.round(p[k]*1000)),type].join('|');const dims=[r.diameter,s.r.diameter].sort((a,b)=>b-a);out.set(key,{p,type,diam:dims[0],other:dims[1],system:r.system,dirs:[G.unit(G.sub(s.b,s.a)),G.unit(G.sub(pp[0]===p?pp[1]:pp.at(-2),p))]})}}}return [...out.values()]}
+function segmentBox(a,b,e,radius){const bnd=bounds(e),min={x:e.x-radius,y:e.y-radius,z:e.z-radius},max={x:e.x+bnd.w+radius,y:e.y+bnd.d+radius,z:e.z+e.h+radius};let lo=0,hi=1;for(const k of ['x','y','z']){const d=b[k]-a[k];if(Math.abs(d)<1e-12){if(a[k]<min[k]||a[k]>max[k])return false;continue}let l=(min[k]-a[k])/d,h=(max[k]-a[k])/d;if(l>h)[l,h]=[h,l];lo=Math.max(lo,l);hi=Math.min(hi,h);if(lo>hi)return false}return true}
+function collisionReport(){const out=[],room=project.room,ss=project.pipes.flatMap(segments);for(const e of project.items){const b=bounds(e);if(e.x<0||e.y<0||e.z<0||e.x+b.w>room.w+1e-6||e.y+b.d>room.d+1e-6||e.z+e.h>room.h+1e-6)out.push({text:e.name+': выход за помещение',ids:[e.id]})}
+ for(let i=0;i<project.items.length;i++){const a=project.items[i],A=bounds(a);for(const b of project.items.slice(i+1)){const B=bounds(b);if(a.x<b.x+B.w-1e-5&&a.x+A.w>b.x+1e-5&&a.y<b.y+B.d-1e-5&&a.y+A.d>b.y+1e-5&&a.z<b.z+b.h-1e-5&&a.z+a.h>b.z+1e-5)out.push({text:a.name+' ↔ '+b.name,ids:[a.id,b.id]})}}
+ const seen=new Set(),add=(k,text,ids)=>{if(!seen.has(k)){seen.add(k);out.push({text,ids})}};
+ for(let i=0;i<ss.length;i++){const s=ss[i],r=s.r,rr=r.diameter/2000;const name=SYSTEMS[r.system].name+' Ø'+r.diameter;
+ for(const p of [s.a,s.b])if(p.x<rr-1e-5||p.y<rr-1e-5||p.z<rr-1e-5||p.x>room.w-rr+1e-5||p.y>room.d-rr+1e-5||p.z>room.h-rr+1e-5)add(r.id+'wall',name+': стена / пол / потолок',[r.id]);
+ for(const e of project.items){let a=s.a,b=s.b;const L=G.distance(a,b);const start=r.points[0]?.item===e.id&&s.i===0,end=r.points.at(-1)?.item===e.id&&s.i===s.n-1;
+ if(start&&L>0)a=G.lerp(a,b,Math.min(.5,(rr+.003)/L));if(end&&L>0)b=G.lerp(b,a,Math.min(.5,(rr+.003)/L));if(segmentBox(a,b,e,rr))add(r.id+e.id,name+' ↔ '+e.name,[r.id,e.id])}
+ for(let j=i+1;j<ss.length;j++){const t=ss[j];if(r===t.r&&Math.abs(t.i-s.i)<=1)continue;const q=segmentDistance(s.a,s.b,t.a,t.b),tol=.002,atEnd=(u,k)=>k<tol/G.distance(u.a,u.b)||k>1-tol/G.distance(u.a,u.b);
+ if(q.d<rr+t.r.diameter/2000-1e-5){const explicit=(u,k)=>(u.i===0&&k<tol/G.distance(u.a,u.b))||(u.i===u.n-1&&k>1-tol/G.distance(u.a,u.b));const joined=r!==t.r&&r.system===t.r.system&&q.d<tol&&(explicit(s,q.s)||explicit(t,q.t));if(joined){const parallel=Math.abs(G.dot(G.unit(G.sub(s.b,s.a)),G.unit(G.sub(t.b,t.a))))>.999;const mid=G.lerp(s.a,s.b,.5),mid2=G.lerp(t.a,t.b,.5);if(!parallel||G.distance(closestPoint(mid,t.a,t.b).p,mid)>.002&&G.distance(closestPoint(mid2,s.a,s.b).p,mid2)>.002)continue;}add([r.id,t.r.id].sort().join('|'),name+' ↔ '+SYSTEMS[t.r.system].name+' Ø'+t.r.diameter,[r.id,t.r.id])}}}
+ return out}
+function meshBox(x,y,z,w,d,h,color){const v=[G.p(x,y,z),G.p(x+w,y,z),G.p(x+w,y+d,z),G.p(x,y+d,z),G.p(x,y,z+h),G.p(x+w,y,z+h),G.p(x+w,y+d,z+h),G.p(x,y+d,z+h)];return {v,f:[[3,2,1,0],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]],color}}
+function meshTube(a,b,ra,rb,color,n=12){const dir=G.unit(G.sub(b,a));if(G.distance(a,b)<1e-6)return null;const u=G.unit(G.cross(Math.abs(dir.z)<.9?G.p(0,0,1):G.p(1,0,0),dir)),v=G.cross(dir,u),verts=[];for(const [p,r] of [[a,ra],[b,rb]])for(let i=0;i<n;i++){const t=i*2*Math.PI/n;verts.push(G.add(p,G.add(G.mul(u,r*Math.cos(t)),G.mul(v,r*Math.sin(t)))))}const f=[[...Array(n).keys()].reverse(),[...Array(n).keys()].map(i=>i+n)];for(let i=0;i<n;i++){const j=(i+1)%n;f.push([i,j,j+n,i+n])}return {v:verts,f,color}}
+function itemMeshes(e){const w=e.w,d=e.d,h=e.h,color=CAT.find(c=>c.type===e.type).color,M=[],box=(x,y,z,W,D,H,c=color)=>M.push(meshBox(x,y,z,W,D,H,c)),tube=(a,b,r1,r2,c=color)=>{const m=meshTube(a,b,r1,r2,c);if(m)M.push(m)},p=G.p,rad=Math.min(w,d)/2,metal='#b7c1c5',brass='#c9a46c',dark='#425363';
+ if(['tank','expansion','separator'].includes(e.type)){const r=rad*.92;tube(p(w/2,d/2,h*.11),p(w/2,d/2,h*.89),r,r,color);tube(p(w/2,d/2,0),p(w/2,d/2,h*.11),r*.63,r,color);tube(p(w/2,d/2,h*.89),p(w/2,d/2,h),r,r*.63,color);if(e.type==='expansion')tube(p(w/2,d/2,h*.47),p(w/2,d/2,h*.53),r*1.03,r*1.03,metal)}
+ else if(FIT_TYPES.has(e.type)||['valve','filter'].includes(e.type)){const defs=portsOf(e),center=p(w/2,d/2,h/2),r=Math.min(w,d,h)*.22;defs.forEach(q=>{const edge=p(q.x*w,q.y*d,q.z*h);tube(center,edge,r,Math.min(r*1.15,q.diam/2000),brass)});tube(p(w/2,d/2,h*.32),p(w/2,d/2,h*.68),r*1.4,r*1.4,metal);if(['valve','checkValve','filter'].includes(e.type))box(w*.25,d*.37,h*.78,w*.5,d*.26,h*.16,'#b34f45');if(e.type==='safety'){tube(p(w*.27,d*.5,h*.38),p(w*.27,d*.5,h*.95),r,r,brass);tube(p(w*.75,d*.5,h*.3),p(w*.75,d*.5,h*.85),r,r,metal);}}
+ else if(e.type==='manifold'){tube(p(0,d/2,h*.6),p(w,d/2,h*.6),Math.min(d,h)*.23,Math.min(d,h)*.23,brass);for(const q of portsOf(e).filter(x=>x.dir==='-z')){tube(p(q.x*w,d/2,h*.6),p(q.x*w,d/2,0),d*.12,d*.12,metal);box(q.x*w-w*.025,d*.28,h*.12,w*.05,d*.44,h*.12,'#ba5149')}}
+ else if(e.type==='pump'){const r=Math.min(w,d)*.33;tube(p(w/2,d*.15,h*.5),p(w/2,d*.85,h*.5),r,r,dark);tube(p(w/2,d/2,0),p(w/2,d/2,h),r*.4,r*.4,metal);tube(p(w/2,d*.85,h*.5),p(w/2,d*.96,h*.5),r*.8,r*.8,'#243444')}
+ else{box(0,0,0,w,d,h,color);if(['boiler','floorBoiler'].includes(e.type)){box(w*.08,d*.97,h*.08,w*.84,d*.03,h*.18,dark);box(w*.28,d*.99,h*.12,w*.44,d*.01,h*.07,'#7dc5c8');for(let i=0;i<4;i++)box(w*(.12+i*.20),d*.98,h*.77,w*.11,d*.02,h*.015,metal)}if(e.type==='cabinet')box(w*.88,d*.98,h*.40,w*.04,d*.02,h*.19,dark)}
+ for(const q of portsOf(e)){const a=p(q.x*w,q.y*d,q.z*h),sign=q.dir[0]==='-'?-1:1,axis=q.dir[1],b={...a};b[axis]+=sign*Math.min(.035,q.diam/1000);tube(a,b,q.diam/2000*1.35,q.diam/2000*1.35,brass)}
+ return M.map(m=>({...m,v:m.v.map(v=>localPoint(e,v.x,v.y,v.z))}));}
+function autoFittingMeshes(f){const color='#c2a16a',r=f.diam/2000;let dirs=[];if(f.a&&f.b)dirs=[G.unit(G.sub(f.a,f.p)),G.unit(G.sub(f.b,f.p))];else if(f.dirs){dirs=[f.dirs[0],G.mul(f.dirs[0],-1)];if(f.type.includes('Тройник'))dirs.push(f.dirs[1])}return dirs.map((v,i)=>{const rad=i===1&&f.other?f.other/2000:r;return meshTube(f.p,G.add(f.p,G.mul(v,Math.max(.018,rad*2.7))),r*1.35,rad*1.28,color)}).filter(Boolean)}
+
+function allJoints(routes){const out=joints(routes);for(const r of routes){for(const v of [r.points[0],r.points.at(-1)]){const e=v.item&&item(v.item),q=e&&Number.isInteger(v.port)&&portsOf(e)[v.port];if(!q||q.diam===r.diameter)continue;const dir=worldDirection(e,v.port),p=G.add(nodePoint(v,r),G.mul(dir,Math.max(.012,r.diameter/1000*.8)));out.push({p,type:'Переходник',diam:r.diameter,other:q.diam,system:r.system,dirs:[dir]})}}return out}
