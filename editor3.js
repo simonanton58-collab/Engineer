@@ -1,9 +1,10 @@
 'use strict';
 let autoInline=true,activeTemplate=null,measureA='',measureB='',measurePick='A',measureAnchors={},dimHits=[],dimensionPress=null,dimOffset={};
 const LIBKEY='engineer-library-v3';let library3={version:1,models:[],assemblies:[]};
-try{const raw=localStorage.getItem(LIBKEY);if(raw)library3=validateLibrary(JSON.parse(raw))}catch(e){console.warn(e)}
+let libraryRestoreError=null,libraryRestoreRaw=null;
+function loadStoredLibrary(){try{libraryRestoreRaw=localStorage.getItem(LIBKEY);if(libraryRestoreRaw)library3=validateLibrary(JSON.parse(libraryRestoreRaw))}catch(e){libraryRestoreError=e.message||String(e);console.warn('Library restore:',e)}}
 function validateLibrary(l){if(!l||l.version!==1||!Array.isArray(l.models)||!Array.isArray(l.assemblies)||l.models.length>500||l.assemblies.length>100)throw Error('Неверная библиотека');const checkId=x=>typeof x==='string'&&/^[-a-zA-Z0-9_]{1,80}$/.test(x),ids=new Set();for(const t of [...l.models,...l.assemblies]){if(!checkId(t.id)||ids.has(t.id)||typeof t.name!=='string'||t.name.length>150)throw Error('Неверный шаблон');ids.add(t.id)}for(const m of l.models)valid({version:1,name:m.name,room:{w:50,d:50,h:50},items:[m.item],pipes:[]});for(const a of l.assemblies){valid({version:1,name:a.name,room:{w:50,d:50,h:50},items:a.items,pipes:a.pipes});if(!['w','d','h','baseZ'].every(k=>Number.isFinite(a[k])&&a[k]>=0&&a[k]<=50))throw Error('Неверные габариты узла')}return l}
-function saveLibrary(){try{localStorage.setItem(LIBKEY,JSON.stringify(library3));return true}catch(e){toast('Библиотека не сохранена: недостаточно памяти. Экспортируйте JSON.');return false}}
+function saveLibrary(){if(libraryRestoreError){toast('Исходная библиотека защищена. Экспортируйте JSON.');return false}try{localStorage.setItem(LIBKEY,JSON.stringify(library3));return true}catch(e){toast('Библиотека не сохранена: недостаточно памяти. Экспортируйте JSON.');return false}}
 function placementTemplate(){return activeTemplate?.item||CAT.find(c=>c.type===placement)}
 function modelName(e){return [e.manufacturer,e.model].filter(Boolean).join(' ')||e.name}
 function saveModel(e){if(library3.models.length>=500){toast('Библиотека моделей заполнена');return}const name=modelName(e).slice(0,150),data=clone(e);delete data.mount;delete data.mate;delete data.orientation;data.id=id();data.x=data.y=data.z=0;data.rot=0;library3.models.push({id:id(),name,item:data});saveLibrary();toast('Модель добавлена в библиотеку');panel()}
