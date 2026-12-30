@@ -23,7 +23,7 @@ function bindExtraPanel(on,read,safe,e,p){
  if($('#elevationWall'))$('#elevationWall').onchange=ev=>{elevationWall=+ev.target.value;elevationDepth=Math.min(elevationDepth,elevationWall%2?project.room.w:project.room.d);fit();refresh()};
  if($('[data-field=elevationDepth]'))$('[data-field=elevationDepth]').onchange=safe(()=>{elevationDepth=read('elevationDepth');draw()});
  if($('#portIndex'))$('#portIndex').onchange=ev=>{editingPort=+ev.target.value;panel()};
- on('#applyPort',safe(()=>{const ps=clone(portsOf(e)),i=Math.min(editingPort,ps.length-1);ps[i]={name:$('#portName').value.trim()||'Патрубок',x:read('px')/100,y:read('py')/100,z:read('pz')/100,diam:read('pd'),dir:$('#portDir').value,thread:$('#portThread').value.trim(),gender:$('#portGender').value};change(()=>{e.ports=ps;e.passportReviewedAt=null})}));
+ on('#applyPort',safe(()=>{const ps=clone(portsOf(e)),i=Math.min(editingPort,ps.length-1);ps[i]={...ps[i],name:$('#portName').value.trim()||'Патрубок',x:read('px')/100,y:read('py')/100,z:read('pz')/100,diam:read('pd'),dir:$('#portDir').value,thread:$('#portThread').value.trim(),gender:$('#portGender').value};change(()=>{e.ports=ps;e.passportReviewedAt=null})}));
  on('#addPort',()=>{const ps=clone(portsOf(e));if(ps.length>=32){toast('Максимум 32 патрубка');return}ps.push(portDef('Патрубок '+(ps.length+1),.5,1,.5,'+y'));editingPort=ps.length-1;change(()=>{e.ports=ps;e.passportReviewedAt=null})});
  on('#attachPort',()=>{const [key,index]=$('#portChoice').value.split(':');const e=item(key);if(e)appendRoute(worldPort(e,+index))});
  on('#riser',safe(()=>{const last=nodePoint(route.at(-1),{z:pipeZ}),z=read('z');pipeZ=z;appendRoute({...G.p(last.x,last.y,z)})}));

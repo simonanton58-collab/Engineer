@@ -14,7 +14,7 @@ function connectionInfo(r,side){const v=endPort(r,side);if(!v)return null;const 
  if(p.kind==='plain'){status='adapter';name='Переход с '+ppPortLabel(q)+' на трубу Ø'+r.diameter}
  else {const m=threadMatch(q,p);if(m==='match'&&q.diam===r.diameter){status='match';name='Резьба и Ø совпадают'}else if(m!=='unknown'){status='adapter';name='Резьбовой переход / '+(q.diam!==r.diameter?'переход диаметра':'соединительная деталь')}}
  }else if(q.diam!==r.diameter){name='Уточнить переход Ø'+q.diam+' → Ø'+r.diameter}
- const signature=JSON.stringify([q.thread||'',q.gender||'',q.diam,r.diameter,p.kind,p.thread||'',p.gender||'']);
+ const signature=JSON.stringify([q.thread||'',q.gender||'',q.diam,r.diameter,p.kind,p.thread||'',p.gender||'',...(pipeMaterial(r)!=='generic'?[pipeMaterial(r),pipeProduct(r)?.id||'']:[])]);
  return {...v,status,name,signature}}
 function activeConnector(r,side){const c=r.connectorChoices?.[side],q=connectionInfo(r,side);return c&&q&&c.signature===q.signature?c:null}
 function adapterModels(r,side){const info=connectionInfo(r,side);if(!info)return [];const p=r.pipeEnd||{kind:'plain'};return (typeof library3==='undefined'?[]:library3.models).filter(m=>portsOf(m.item).some((a,i)=>threadMatch(a,info.q)==='match'&&portsOf(m.item).some((b,j)=>i!==j&&b.diam===r.diameter&&(p.kind==='threaded'?threadMatch(b,p)==='match':!b.thread))));}
