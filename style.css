@@ -11,7 +11,7 @@ dialog.passport-dialog{width:min(980px,96vw);max-width:96vw;padding:0;max-height
 #spatialTools{position:absolute;top:8px;left:8px;z-index:3;display:flex;gap:4px;padding:4px;border:1px solid #c5d5da;border-radius:8px;background:#fff;box-shadow:0 2px 6px #1a2e3b15}#spatialTools[hidden]{display:none}#spatialTools button{min-height:36px;padding:5px 10px;font-size:12px}#spatialTools button.active{background:#007e84;color:#fff;border-color:#007e84}#spatialTools button:focus-visible{outline:2px solid #f3ad2d} 
 #spatialTools:not([hidden])~#hint{top:56px}
 
-/* 0.7.1: responsive workspace and mobile inspector. */
+/* Responsive workspace and mobile inspector. */
 [hidden]{display:none!important}
 #panelShell{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;padding:0}
 #panel{min-width:0;min-height:0;flex:1;overflow:auto;padding:16px;overscroll-behavior:contain}
@@ -26,8 +26,11 @@ dialog.passport-dialog{width:min(980px,96vw);max-width:96vw;padding:0;max-height
   header{height:48px;gap:6px;padding:0 8px}
   .brand{gap:6px;min-width:0}.brand strong{font-size:12px;letter-spacing:1px}.brand small{font-size:9px}
   .top-actions{gap:4px;flex-shrink:0}.top-actions button{min-width:34px;min-height:34px;padding:5px 7px;font-size:12px}
-  main{position:relative;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46px auto;--dock-h:46px;--nav-h:52px;min-height:0}
-  #workspace{grid-row:1;grid-column:1;min-height:0}
+  main{position:relative;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 0px 46px auto;--dock-h:46px;--nav-h:52px;min-height:0;overflow:hidden}
+  main[data-sheet="half"]{grid-template-rows:minmax(0,1fr) minmax(0,48%) 46px auto}
+  main[data-sheet="full"]{grid-template-rows:0px minmax(0,1fr) 46px auto}
+  main[data-sheet="full"] #workspace{visibility:hidden;overflow:hidden}
+  #workspace{grid-row:1;grid-column:1;min-height:0;overflow:hidden}
   .canvas-head{height:42px;padding:4px 8px;gap:4px}
   .canvas-head>div:first-child{min-width:0}.canvas-head b{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .canvas-head small{max-width:100%;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -42,17 +45,16 @@ dialog.passport-dialog{width:min(980px,96vw);max-width:96vw;padding:0;max-height
   #hint,#legend{display:none}
   footer{flex:0 0 24px;min-height:24px;padding:3px 8px;font-size:10px;align-items:center;overflow:hidden}
   footer span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}footer span:last-child{flex-shrink:0}
-  #mobileDock{grid-row:2;grid-column:1;display:flex;align-items:center;gap:6px;padding:5px 8px;background:#fff;border-top:1px solid var(--line);min-width:0;z-index:5}
+  #mobileDock{grid-row:3;grid-column:1;display:flex;align-items:center;gap:6px;padding:5px 8px;background:#fff;border-top:1px solid var(--line);min-width:0;z-index:5}
   #mobileSelection{flex:1;min-width:0;font-size:12px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #mobileDock button{min-height:35px;font-size:12px;padding:5px 9px;white-space:nowrap;flex-shrink:0}
   #mobileParams{background:#e8f4f3;color:#006c71;border-color:#b4d8d6}
-  #modes{grid-row:3;grid-column:1;height:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;overflow:visible;padding:2px 3px calc(2px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#f9fbfc}
+  #modes{grid-row:4;grid-column:1;height:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;overflow:visible;padding:2px 3px calc(2px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#f9fbfc}
   #modes button{min-width:0;min-height:44px;width:100%;padding:4px 1px;gap:2px;font-size:9px;line-height:1;white-space:nowrap;border-radius:7px}
   #modes button span{font-size:19px;line-height:1}.nav-label{display:none}
   #modes button::after{content:attr(data-short);font-size:inherit}
-  #panelShell{position:absolute;left:0;right:0;bottom:calc(var(--nav-h) + var(--dock-h) + env(safe-area-inset-bottom,0px));width:100%;height:min(48%,440px);max-height:calc(100% - var(--nav-h) - var(--dock-h) - env(safe-area-inset-bottom,0px) - 5px);border:1px solid #cbd9de;border-bottom:0;border-radius:16px 16px 0 0;background:#fff;box-shadow:0 -8px 26px #152b3c2b;z-index:6;overflow:hidden}
+  #panelShell{position:relative;grid-row:2;grid-column:1;min-height:0;width:100%;height:auto;max-height:none;border:0;border-top:1px solid #cbd9de;background:#fff;box-shadow:none;overflow:hidden}
   #panelShell[data-sheet="closed"]{display:none}
-  #panelShell[data-sheet="full"]{height:calc(100% - var(--nav-h) - var(--dock-h) - env(safe-area-inset-bottom,0px) - 5px)}
   #sheetHead{display:block;flex-shrink:0;background:#fff;border-bottom:1px solid var(--line);padding:0 10px 6px}
   #sheetGrip{display:flex;justify-content:center;align-items:center;width:100%;height:17px;min-height:17px;border:0;padding:0;background:transparent;touch-action:none}
   #sheetGrip span{width:38px;height:4px;background:#b9c9cf;border-radius:5px;display:block}
@@ -62,9 +64,9 @@ dialog.passport-dialog{width:min(980px,96vw);max-width:96vw;padding:0;max-height
   #panel{flex:1 1 auto;padding:10px 12px 14px;touch-action:pan-y;overflow:auto}
   #panel h2{font-size:15px;margin-bottom:7px}
   #panel p.muted{font-size:11px;line-height:1.35}
-  #panel input,#panel select{min-height:39px;font-size:14px}
-  #panel .row button{min-height:36px;font-size:12px;padding:6px}
-  #panel .wide{min-height:36px;font-size:12px}
+  #panel input,#panel select{min-height:44px;font-size:16px}
+  #panel .row button{min-height:44px;font-size:13px;padding:6px}
+  #panel .wide{min-height:44px;font-size:13px}
   #panel .stat{padding:9px}
   #toast{bottom:calc(var(--nav-h,52px) + 52px + env(safe-area-inset-bottom,0px));z-index:20}
   dialog{max-height:calc(100dvh - 26px);overflow:auto}
@@ -86,8 +88,10 @@ body.focus-model.focus-inspector #panelShell{display:flex;position:absolute;righ
 body.focus-model #focusParams,body.focus-model #focusSave{display:block}
 body.focus-model #focusMode{background:#007e84;color:white}
 body.focus-model #mobileDock{display:none}
-@media(max-width:850px){body.focus-model #workspace{height:100%;padding-bottom:0}body.focus-model.focus-inspector #panelShell{top:auto;bottom:0;left:0;right:0;width:100%;height:min(55%,440px);max-height:70%;border-radius:16px 16px 0 0}}
 
-@media(max-width:850px){body.focus-model #plus,body.focus-model #minus,body.focus-model #fit{display:none}#modelToolbar{overflow-x:auto;scrollbar-width:none}#modelToolbar::-webkit-scrollbar{display:none}}
+
+@media(max-width:850px){#focusMode,#focusParams,#focusSave{display:none!important}#modelToolbar{overflow-x:auto;scrollbar-width:none}#modelToolbar::-webkit-scrollbar{display:none}}
 body.focus-model #panelShell[data-sheet="closed"]{display:none}
 @media(min-width:851px){body.focus-model.focus-inspector #panelShell[data-sheet="half"]{display:flex}}
+
+@media(max-width:850px) and (max-height:480px){main[data-sheet="half"]{grid-template-rows:0px minmax(0,1fr) 46px auto}main[data-sheet="half"] #workspace{visibility:hidden;overflow:hidden}}

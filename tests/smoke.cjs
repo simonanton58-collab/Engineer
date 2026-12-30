@@ -148,3 +148,19 @@ console.log('PASS v1.0: direct free endpoint drag, exact bend angle and retained
 sandbox.document.createElement=()=>({width:0,height:0,getContext:()=>c,toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='});
 const markedPdf=run("exportPdfData()");assert(Buffer.from(markedPdf).toString('latin1').startsWith('%PDF-1.4'));assert(Buffer.from(markedPdf).toString('latin1').includes('/Type /Pages /Count 12'));
 console.log('PASS 1.0 PDF render pipeline with canvas stub and marked schedule page');
+
+// Mobile hotfix: exercise real event callbacks against compact-screen state.
+sandbox.matchMedia=()=>({matches:true,addEventListener:noop});
+const main=get('main'),shell=get('#panelShell');
+main.setAttribute=(k,v)=>main[k]=v;shell.setAttribute=(k,v)=>shell[k]=v;
+run("setEngineeringFocus(false);project=fresh();project.items.push({...CAT[0],id:'mobile-test',x:.5,y:.5,rot:0});setMode('3d')");
+assert.equal(main['data-sheet'],'closed');
+get('#mobileParams').onclick();assert.equal(main['data-sheet'],'half');assert.equal(shell['data-sheet'],'half');
+get('#sheetResize').onclick();assert.equal(main['data-sheet'],'full');
+get('#sheetClose').onclick();assert.equal(main['data-sheet'],'closed');
+run("spatialSelect({kind:'item',id:'mobile-test'})");assert.equal(main['data-sheet'],'half');assert.equal(run('selected'),'mobile-test');
+get('#sheetClose').onclick();run('refresh()');assert.equal(main['data-sheet'],'closed');
+run("spatialSelect({kind:'item',id:'mobile-test'})");assert.equal(main['data-sheet'],'half');
+run("setEngineeringFocus(true)");assert.equal(run('engineeringView.focus'),false);
+for(const m of ['room','equipment','pipe','measure','hyd','spec']) {run('setMode('+JSON.stringify(m)+')');assert.equal(main['data-sheet'],m==='hyd'||m==='spec'?'full':'half');assert(get('#panel').innerHTML.length>100)}
+console.log('PASS 1.0.1: compact-screen inspector buttons, selection, reopening, navigation, focus restriction');
