@@ -75,3 +75,19 @@ dialog.passport-dialog{width:min(980px,96vw);max-width:96vw;padding:0;max-height
   #modes button{font-size:8px}.brand small{display:none}
 }
 @media(max-width:850px){#panel>h2:first-child,#panel .spatial-help{display:none}#panel .list{gap:5px}#panel .list button{min-height:36px;font-size:12px;padding:7px 9px}}
+
+/* 1.0: focus workspace. Full-window layout with explicit return and save controls. */
+#focusParams,#focusSave{display:none}
+body.focus-model>header,body.focus-model #modes{display:none}
+body.focus-model main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative}
+body.focus-model #workspace{grid-column:1;grid-row:1}
+body.focus-model #panelShell{display:none}
+body.focus-model.focus-inspector #panelShell{display:flex;position:absolute;right:0;left:auto;top:50px;bottom:0;width:min(350px,42vw);height:auto;max-height:none;z-index:8;border-left:1px solid #cbd9de;background:white}
+body.focus-model #focusParams,body.focus-model #focusSave{display:block}
+body.focus-model #focusMode{background:#007e84;color:white}
+body.focus-model #mobileDock{display:none}
+@media(max-width:850px){body.focus-model #workspace{height:100%;padding-bottom:0}body.focus-model.focus-inspector #panelShell{top:auto;bottom:0;left:0;right:0;width:100%;height:min(55%,440px);max-height:70%;border-radius:16px 16px 0 0}}
+
+@media(max-width:850px){body.focus-model #plus,body.focus-model #minus,body.focus-model #fit{display:none}#modelToolbar{overflow-x:auto;scrollbar-width:none}#modelToolbar::-webkit-scrollbar{display:none}}
+body.focus-model #panelShell[data-sheet="closed"]{display:none}
+@media(min-width:851px){body.focus-model.focus-inspector #panelShell[data-sheet="half"]{display:flex}}

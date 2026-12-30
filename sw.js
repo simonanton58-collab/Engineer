@@ -1,9 +1,9 @@
 'use strict';
 // Each release has its own immutable application asset URLs and offline snapshot.
-const VERSION='0.9',CACHE='engineer-v'+VERSION,ROOT=new URL('./',self.location.href);
+const VERSION='1.0',CACHE='engineer-v'+VERSION,ROOT=new URL('./',self.location.href);
 const asset=path=>{const u=new URL(path,ROOT);u.searchParams.set('v',VERSION);return u.href};
 const INDEX=asset('index.html');
-const PATHS=['index.html','app.js','catalog.js','passport-data.js','passport-ui.js','vendor/tesseract.min.js','vendor/ocr-worker.min.js','geometry.js','geometry3.js','mounting-geometry.js','mounting-ui.js','hydraulics.js','hydraulics-ui.js','spatial-editor.js','mobile-layout.js','ifc.js','editor2.js','editor3.js','pdf.js','start.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const PATHS=['index.html','app.js','catalog.js','engineer10.js','passport-data.js','passport-ui.js','vendor/tesseract.min.js','vendor/ocr-worker.min.js','geometry.js','geometry3.js','mounting-geometry.js','mounting-ui.js','hydraulics.js','hydraulics-ui.js','spatial-editor.js','mobile-layout.js','ifc.js','editor2.js','editor3.js','pdf.js','start.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 const CORE=new Set(PATHS.map(asset));
 const ICONS=new Set(['icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href));
 self.addEventListener('install',event=>{
