@@ -27,7 +27,7 @@ function mobileResizeSheet(){mobileSetSheet(mobileSheet==='full'?'half':'full')}
 function mobileGripDown(ev){mobileGripStart={id:ev.pointerId,y:ev.clientY};ev.currentTarget.setPointerCapture?.(ev.pointerId)}
 function mobileGripUp(ev){if(!mobileGripStart||mobileGripStart.id!==ev.pointerId)return;const dy=ev.clientY-mobileGripStart.y;mobileGripStart=null;if(dy<-35)mobileSetSheet('full');else if(dy>35)mobileSetSheet(mobileSheet==='full'?'half':'closed');else mobileResizeSheet()}
 function bindMobileLayout(){const toggle=$('#mobileParams'),close=$('#sheetClose'),resize=$('#sheetResize'),grip=$('#sheetGrip'),action=$('#mobileAction');
- if(toggle)toggle.onclick=mobileToggle;if(close)close.onclick=()=>mobileSetSheet('closed');if(resize)resize.onclick=mobileResizeSheet;
+ if(toggle)toggle.onclick=mobileToggle;if(close)close.onclick=()=>{if(engineeringView.focus&&engineeringView.inspector)toggleFocusInspector();else mobileSetSheet('closed')};if(resize)resize.onclick=mobileResizeSheet;
  if(grip){grip.addEventListener('pointerdown',mobileGripDown);grip.addEventListener('pointerup',mobileGripUp);grip.addEventListener('pointercancel',()=>{mobileGripStart=null});grip.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();mobileResizeSheet()}})}
  if(action)action.onclick=()=>{try{spatialFinish()}catch(e){toast(e.message)}};
 }
