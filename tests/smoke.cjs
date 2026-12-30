@@ -98,3 +98,15 @@ run("mobileGripStart={id:1,y:100};mobileGripUp({pointerId:1,clientY:20})");asser
 run("mode='3d';view='3d';spatialTool='pipe';spatialDraft=[G.p(.1,.2,.3),G.p(.4,.2,.3)];mobileRender()");assert.equal(get('#mobileAction').hidden,false);assert(get('#mobileSelection').textContent.includes('2 узл.'));
 run("spatialTool='select';spatialDraft=[];mobileRender()");assert.equal(get('#mobileAction').hidden,true);
 console.log('PASS v0.7.1: mobile sheet states, swipe, quick finish, context and mode defaults');
+run("project=fresh();project.items=[{...CAT.find(c=>c.type==='coupling'),id:'aa',x:1,y:1,z:1,rot:0},{...CAT.find(c=>c.type==='coupling'),id:'bb',x:2,y:1,z:1,rot:0}];project.pipes=[];mode='3d';view='3d';selected='aa';");
+assert(run("(()=>{const e=item('aa'),c=equipmentCenter(e);rotateEquipment(e,'y',90);return G.distance(c,equipmentCenter(e))<1e-8&&Math.abs(worldDirection(e,1).z+1)<1e-8&&validOrientation(e.orientation)})()"));
+assert(run("(()=>{mateEquipment(item('bb'),0,item('aa'),1);return G.distance(worldPort(item('bb'),0),worldPort(item('aa'),1))<1e-8&&G.dot(worldDirection(item('bb'),0),worldDirection(item('aa'),1))<-.99999})()"));
+assert(run("(()=>{item('aa').y+=.1;syncMounts();return G.distance(worldPort(item('bb'),0),worldPort(item('aa'),1))<1e-8&&valid(clone(project))})()"));
+assert(run("(()=>{const a=captureAssembly(['aa','bb'],[],'Pair');return a.items[1].mate.target==='aa'})()"));
+assert(run("(()=>{groupTransform(['aa','bb'],'z',30,G.p(.1,0,0));syncMounts();return G.distance(worldPort(item('bb'),0),worldPort(item('aa'),1))<1e-8})()"));
+run("project=fresh();project.items=[];project.pipes=[{id:'p',diameter:25,system:'supply',z:.5,orth:true,points:[G.p(1,1,.5),G.p(1,1,2)]}];project.items.push({...CAT.find(c=>c.type==='tee'),id:'tt',x:1,y:1,z:1,rot:0,mount:{pipe:'p',t:.5}});syncMounts()");
+assert(run("mountInfo(item('tt')).ok"));assert(run("Math.abs(worldDirection(item('tt'),1).z-1)<1e-8"));assert(run("Math.abs(cutRuns(pipe('p'),[]).reduce((a,s)=>a+s.cut,0)-(1.5-item('tt').w))<1e-8"));
+run("extendFreeEnd(pipe('p'),1,'+x',.5)");assert(run("Math.abs(length(pipe('p'))-2)<1e-8"));
+assert(run("(()=>{sectionState={axis:'x',at:1,side:'low'};const a=sectionClip([G.p(0,0,0),G.p(2,0,0),G.p(2,2,0),G.p(0,2,0)]);return a.length===4&&a.every(p=>p.x<=1+1e-8)&&a.some(p=>p.x===1)})()"));
+run("sectionState.axis='';selected='p';spatialPart={kind:'node',index:0};showMountDims=true;draw();panel()");assert(run("mountDimensions().length>=3"));
+console.log('PASS v0.8: exact rotation, magnetic persistent mating and group transform, vertical tee and cut length, pipe extension, section clipping, dimensions');
