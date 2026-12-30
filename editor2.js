@@ -33,5 +33,5 @@ function bindExtraPanel(on,read,safe,e,p){
  on('#detachNode',()=>{const i=Math.min(nodeIndex,p.points.length-1),v=nodePoint(p.points[i],p);change(()=>p.points[i]=G.p(v.x,v.y,v.z))});on('#ifc',exportIfc);
 }
 function drawJointMarkers(){for(const f of allJoints(project.pipes)){const p=projectScreen(f.p);ctx.fillStyle='#c9a46c';ctx.strokeStyle='#7d653d';ctx.lineWidth=1;ctx.fillRect(p.x-3,p.y-3,6,6);ctx.strokeRect(p.x-3,p.y-3,6,6)}}
-function startEditor(){new ResizeObserver(resize).observe(canvas);refresh();resize()}
+function startEditor(){if(!ctx)throw Error("Canvas 2D недоступен");refresh();resize();if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize)}
 
