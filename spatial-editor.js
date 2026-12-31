@@ -101,7 +101,7 @@ function spatialStartPort(e,i,automatic=false){
 function spatialAutoTarget(v){
  if(!v.item||!Number.isInteger(v.port))throw Error('Выберите второй свободный патрубок');
  if(!spatialDraft.length){spatialStartPort(item(v.item),v.port,true);return}
- const a=spatialDraft[0],config={a:{item:a.item,port:a.port},b:{item:v.item,port:v.port},system:spatialSystem,diameter:spatialDiam,insulation:0,gap:Math.min(20,wallGapMm-3),wall:wallRouting,wallGap:wallGapMm,wallStep:wallClampStep};
+ const a=spatialDraft[0],config={a:{item:a.item,port:a.port},b:{item:v.item,port:v.port},system:spatialSystem,diameter:spatialDiam,insulation:0,gap:installSettings().pipeGap,wall:wallRouting,wallGap:wallGapMm,wallStep:wallClampStep};
  const draft=routeSolve(config);autoDraft={config,old:null,draft};spatialDraft=[];spatialAuto=false;spatialHover=null;spatialTool='select';selected=null;mobileSetSheet('closed');refresh()
 }
 function spatialAcceptAuto(){
@@ -129,12 +129,13 @@ function spatialQuickBar(){
  const bar=$('#spatialQuick');if(!bar)return;const actions=[],e=item(selected),r=pipe(selected);
  const add=(name,fn,primary=false)=>actions.push({name,fn,primary});
  if(spatialActive()&&!assemblyView.active){
- if(autoDraft){const missing=supportPlan(autoDraft.draft).filter(s=>!s.q).length;add('Применить трассу · '+fmt(length(autoDraft.draft),2)+' м'+(missing?' · ⚠ '+missing+' оп.':''),spatialAcceptAuto,true);add('Отмена',()=>{autoDraft=null;refresh()})}
+ if(typeof installBatchDraft!=='undefined'&&installBatchDraft){add('Применить пакет · '+installBatchDraft.drafts.length,installBatchCommit,true);add('Отмена',()=>{installBatchDraft=null;refresh()})}
+ else if(autoDraft){const missing=supportPlan(autoDraft.draft).filter(s=>!s.q).length;add('Применить трассу · '+fmt(length(autoDraft.draft),2)+' м'+(missing?' · ⚠ '+missing+' оп.':''),spatialAcceptAuto,true);add('Отмена',()=>{autoDraft=null;refresh()})}
  else if(spatialTool==='pipe'){add(wallRouting?'Стена · '+wallGapMm+' мм':'Свободно',()=>{mobileSetSheet('half');panel()});if(spatialAuto){add(spatialDraft.length?'Выберите второй патрубок':'Выберите первый патрубок',()=>{},false);add('Ручная трасса',()=>{spatialAuto=false;refresh()})}
  else {if(!spatialDraft.length||spatialDraft.length===1&&spatialDraft[0].item)add('Автотрасса',()=>{spatialAuto=true;refresh()},true);if(spatialDraft.length>=2)add('Готово',spatialFinish,true);if(spatialDraft.length&&!(spatialDraft.length>1&&(spatialDraft.at(-1).item||spatialDraft.at(-1).link)))add('Направление',()=>{mobileSetSheet('half');panel()});}
  if(spatialDraft.length)add('Назад',()=>{spatialDraft.pop();refresh()});add('Отмена',()=>{spatialDraft=[];spatialAuto=false;spatialChooseTool('select')})}
  else if(spatialTool==='select'&&(e||r)){if(e&&spatialPart?.kind==='port'&&!portOccupied(e,spatialPart.index)){add('Труба',()=>spatialStartPort(e,spatialPart.index),true);add('Автотрасса',()=>spatialStartPort(e,spatialPart.index,true))}
- if(r){const g=routeGeometry(r),i=spatialPart?.index;add('Ø '+r.diameter,()=>spatialQuickDialog(r,'diameter'));if(spatialPart?.kind==='segment'&&g[i+1])add('Длина',()=>spatialQuickDialog(r,'length'),true);if(spatialPart?.kind==='node'){if(g[i-1]&&g[i+1])add('Угол',()=>spatialQuickDialog(r,'angle'),true);if(freeEndpoint(r,i))add('Продлить',()=>spatialQuickDialog(r,'extend'),true)}}
+ if(r){const g=routeGeometry(r),i=spatialPart?.index;add('Ø '+r.diameter,()=>spatialQuickDialog(r,'diameter'));if(spatialPart?.kind==='segment'&&g[i+1]){add('Длина',()=>spatialQuickDialog(r,'length'),true);if(r.wallMount)add('Ряд',()=>installAlignDialog(r))}if(spatialPart?.kind==='node'){if(g[i-1]&&g[i+1])add('Угол',()=>spatialQuickDialog(r,'angle'),true);if(freeEndpoint(r,i))add('Продлить',()=>spatialQuickDialog(r,'extend'),true)}}
  add(showMountDims?'Скрыть размеры':'Привязки',()=>{showMountDims=!showMountDims;refresh()});add('Параметры',()=>{if(mobileCompact())mobileSetSheet('half');else if(engineeringView.focus&&!engineeringView.inspector)toggleFocusInspector();panel()})}
  }
  bar.hidden=!actions.length;bar.innerHTML=actions.map((a,i)=>a.name.startsWith('Выберите ')?'<span class="quick-prompt">'+esc(a.name)+'</span>':'<button id="sq'+i+'" class="'+(a.primary?'primary':'')+'">'+esc(a.name)+'</button>').join('');

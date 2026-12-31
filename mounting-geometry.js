@@ -78,7 +78,22 @@ function routeSolve(config,old=null){
  const path=[];for(let c=found;c;c=c.prev)path.push(point(c.v));path.reverse();const simple=[];for(const p of path){if(simple.length>1){const u=G.unit(G.sub(simple.at(-1),simple.at(-2))),v=G.unit(G.sub(p,simple.at(-1)));if(G.dot(u,v)>.999999&&(!wall||wallEdge(simple.at(-2),simple.at(-1),band)===wallEdge(simple.at(-1),p,band))){simple[simple.length-1]=p;continue}}simple.push(p)}
  r.points=[a.p,...simple,b.p];const ss=segments(r);for(let i=0;i<ss.length;i++)for(let j=i+2;j<ss.length;j++){if(segmentDistance(ss[i].a,ss[i].b,ss[j].a,ss[j].b).d<2*pipeRadius(r)-1e-6)throw Error("Маршрут слишком тесный для выбранного диаметра. Измените зазор или положение оборудования.")}if(wall&&wallUnsupported(r).length)throw Error('Маршрут выходит за пристенную зону. Приблизьте оборудование к стене.');return r
 }
-function supportPlan(r){if(!r.support)return [];const room=project.room,out=[],rad=pipeRadius(r),bad=r.wallMount?new Set(wallUnsupported(r).map(v=>v.i)):null,interval=r.support.interval/1000,reach=r.support.reach/1000;for(const s of cutRuns(r)){if(s.cut<.04)continue;if(r.wallMount&&!wallEdge(s.a,s.b,wallBand(r))&&!bad.has(s.segment))continue;const count=Math.max(1,Math.ceil(s.cut/interval));for(let i=0;i<count;i++){if(out.length>=500)return out;const p=G.lerp(s.start,s.end,(i+.5)/count),axis=G.unit(G.sub(s.end,s.start));const targets=[G.p(0,p.y,p.z),G.p(room.w,p.y,p.z),G.p(p.x,0,p.z),G.p(p.x,room.d,p.z),G.p(p.x,p.y,0),G.p(p.x,p.y,room.h)].filter((q,j)=>(!r.wallMount||j<4)&&Math.abs(G.dot(G.unit(G.sub(q,p)),axis))<.1).sort((a,b)=>G.distance(a,p)-G.distance(b,p));const q=targets.find(q=>{const d=G.distance(p,q);return d>=rad&&d-rad<=reach&&!project.items.some(e=>segmentBox(p,q,e,.012))&&!project.pipes.some(t=>t!==r&&segments(t).some(s=>segmentDistance(p,q,s.a,s.b).d<pipeRadius(t)+.008))});out.push({p,q,axis,reach:q?G.distance(p,q)-rad:null,type:r.support.type})}}return out}
+function supportPlan(r){
+ if(!r.support)return [];const room=project.room,out=[],rad=pipeRadius(r),bad=r.wallMount?new Set(wallUnsupported(r).map(v=>v.i)):null,interval=r.support.interval/1000,reach=r.support.reach/1000;
+ const settings=project.installation,grouped=!!settings?.grouped&&!!r.wallMount,pitch=Math.min(interval,(settings?.groupStep||600)/1000);
+ for(const s of cutRuns(r)){if(s.cut<.04)continue;if(r.wallMount&&!wallEdge(s.a,s.b,wallBand(r))&&!bad.has(s.segment))continue;
+ const axis=G.unit(G.sub(s.end,s.start));let fractions=[];
+ if(grouped&&Math.abs(axis.z)<.001&&(Math.abs(axis.x)>.999||Math.abs(axis.y)>.999)){const k=Math.abs(axis.x)>.999?'x':'y',lo=Math.min(s.start[k],s.end[k]),hi=Math.max(s.start[k],s.end[k]);
+  for(let t=Math.ceil((lo+.015)/pitch)*pitch;t<hi-.015;t+=pitch)fractions.push((t-s.start[k])/(s.end[k]-s.start[k]));
+  if(fractions.length){fractions.sort((a,b)=>a-b);if(fractions[0]*s.cut>interval)fractions.unshift(fractions[0]/2);if((1-fractions.at(-1))*s.cut>interval)fractions.push((1+fractions.at(-1))/2)}
+ }
+ if(!fractions.length){const count=Math.max(1,Math.ceil(s.cut/interval));fractions=Array.from({length:Math.min(count,500)},(_,i)=>(i+.5)/count)}
+ for(const f of fractions){if(out.length>=500)return out;const p=G.lerp(s.start,s.end,f);
+ const targets=[G.p(0,p.y,p.z),G.p(room.w,p.y,p.z),G.p(p.x,0,p.z),G.p(p.x,room.d,p.z),G.p(p.x,p.y,0),G.p(p.x,p.y,room.h)].filter((q,j)=>(!r.wallMount||j<4)&&Math.abs(G.dot(G.unit(G.sub(q,p)),axis))<.1).sort((a,b)=>G.distance(a,p)-G.distance(b,p));
+ const q=targets.find(q=>{const d=G.distance(p,q);return d>=rad&&d-rad<=reach&&!project.items.some(e=>segmentBox(p,q,e,.012))&&!project.pipes.some(t=>t!==r&&segments(t).some(s=>segmentDistance(p,q,s.a,s.b).d<pipeRadius(t)+.008))});
+ out.push({p,q,axis,reach:q?G.distance(p,q)-rad:null,type:r.support.type})
+ }}return out
+}
 const SUPPORT_NAMES={clamp:'Хомут',bracket:'Кронштейн с хомутом',rail:'Консоль на монтажном профиле'};
 function connectorParts(r){const geo=routeGeometry(r),out=[];for(const side of [0,1]){const c=activeConnector(r,side);if(!c||geo.length<2)continue;const a=side?geo.at(-1):geo[0],b=side?geo.at(-2):geo[1];out.push({c,side,a,b:G.lerp(a,b,Math.min(1,c.lengthMm/1000/G.distance(a,b))),short:G.distance(a,b)+1e-6<c.lengthMm/1000})}return out}
 function mountingMeshes(r){const result=[];for(const c of connectorParts(r)){const m=meshTube(c.a,c.b,r.diameter/2000*1.35,r.diameter/2000*1.2,'#b99a65');if(m)result.push(m)}for(const s of supportPlan(r)){if(!s.q)continue;const rr=pipeRadius(r)+.006,m=meshTube(G.add(s.p,G.mul(s.axis,-.009)),G.add(s.p,G.mul(s.axis,.009)),rr,rr,'#89969e'),rod=meshTube(s.p,s.q,.006,.006,'#778891');if(m)result.push(m);if(rod)result.push(rod)}return result}
