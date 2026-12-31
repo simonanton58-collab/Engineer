@@ -164,3 +164,23 @@ run("spatialSelect({kind:'item',id:'mobile-test'})");assert.equal(main['data-she
 run("setEngineeringFocus(true)");assert.equal(run('engineeringView.focus'),false);
 for(const m of ['room','equipment','pipe','measure','hyd','spec']) {run('setMode('+JSON.stringify(m)+')');assert.equal(main['data-sheet'],m==='hyd'||m==='spec'?'full':'half');assert(get('#panel').innerHTML.length>100)}
 console.log('PASS 1.0.1: compact-screen inspector buttons, selection, reopening, navigation, focus restriction');
+
+// Camera interaction parity with Master and protection of the монтаж model.
+run("project=fresh();W=393;H=450;setMode('3d');selected=null;spatialTool='select';spatialAxis='free';yaw=-.65;tilt=.64;zoom=1;panX=panY=0;draw()");
+assert(run(`(()=>{const v={yaw,tilt,zoom,panX,panY},a={x:123,y:185},b={x:225,y:230},c=spatialCamera(project.room,W,H,yaw,tilt,zoom,panX,panY),anchor=c.unproject(a,project.room.h/2),q=spatialCameraGesture(project.room,W,H,v,a,b,1.3,.4),n=spatialCamera(project.room,W,H,q.yaw,q.tilt,q.zoom,q.panX,q.panY),p=n.project(anchor);return Math.hypot(p.x-b.x,p.y-b.y)<1e-8&&Math.abs(n.k/c.k-1.3)<1e-8&&Math.abs(q.yaw-v.yaw-.4)<1e-8})()`));
+assert(run(`(()=>{const v={yaw,tilt:Math.PI/2,zoom:1,panX:0,panY:0},p={x:50,y:60};return spatialCameraGesture(project.room,W,H,v,p,p,1e9,0).zoom===12&&spatialCameraGesture(project.room,W,H,v,p,p,1e-9,0).zoom===.15})()`));
+run("const finger=(id,x,y)=>({pointerId:id,clientX:x,clientY:y});const camBefore=JSON.stringify(project),histBefore=past.length;spatialDown(finger(1,80,100));spatialMove(finger(1,100,120));");
+assert(Math.abs(run('yaw')-(-.45))<1e-8);assert(Math.abs(run('tilt')-.8)<1e-8);
+run("spatialDown(finger(2,220,120));const cameraYaw=yaw,cameraZoom=zoom,cameraPan=panX;spatialMove(finger(2,260,170));");
+assert(run('yaw!==cameraYaw&&zoom!==cameraZoom&&panX!==cameraPan'));
+run("spatialCancel(finger(2,260,170));const afterPinchYaw=yaw;spatialMove(finger(1,120,125));spatialUp(finger(1,120,125));");
+assert(run('yaw!==afterPinchYaw&&!spatialPinch&&!spatialTouches.size&&JSON.stringify(project)===camBefore&&past.length===histBefore'));
+run("spatialTool='pipe';spatialDraft=[];spatialDown(finger(1,100,100));spatialDown(finger(2,200,100));spatialUp(finger(1,100,100));spatialUp(finger(2,200,100));");
+assert(run('spatialDraft.length===0&&JSON.stringify(project)===camBefore'));
+run("spatialTool='equipment';spatialDown(finger(1,100,100));spatialDown(finger(2,200,100));spatialMove(finger(2,240,100));spatialUp(finger(2,240,100));spatialUp(finger(1,100,100));");
+assert(run('project.items.length===0&&past.length===histBefore'));
+run("spatialTool='select';fit();project.pipes=[{id:'camera-pipe',system:'supply',diameter:25,z:1,orth:false,points:[G.p(1,1,1),G.p(2,1,1),G.p(2,2,1)]}];selected=null;spatialPart=null;draw();const q0=spatialCam.project(G.p(2,2,1)),q1=spatialCam.project(G.p(2.2,2,1)),pipeBefore=JSON.stringify(project);spatialDown(finger(1,q0.x,q0.y));spatialMove(finger(1,q1.x,q1.y));");
+assert(run('JSON.stringify(project)!==pipeBefore'));
+run("spatialDown(finger(2,50,50));spatialMove(finger(2,70,100));spatialUp(finger(2,70,100));spatialUp(finger(1,q1.x,q1.y));");
+assert(run('JSON.stringify(project)===pipeBefore&&past.length===histBefore&&selected===null'));
+console.log('PASS 1.0.3: anchored pinch/twist/pan, zoom bounds, orbit, touch cancellation, no false placement, rollback of in-flight endpoint edit');

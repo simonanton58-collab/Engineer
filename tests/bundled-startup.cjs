@@ -26,4 +26,4 @@ t.run("project.room.w=4.8;save()");assert.equal(JSON.parse(t.saved['engineer-v1'
 const saved=t.saved['engineer-v1'];t=load({'engineer-v1':saved},{noResizeObserver:true});assert.equal(t.run('project.room.w'),4.8);assert.equal(t.get('#bootStatus').hidden,true);
 t=load({'engineer-v1':'{broken','engineer-library-v3':'{broken'});assert.equal(t.get('#bootStatus').hidden,false);assert(t.get('#bootStatus').textContent.includes('защищены'));t.run('save(false);saveLibrary()');assert.deepEqual(t.saved,{});
 t=load({}, {noCanvas:true});assert.equal(t.get('#bootStatus').hidden,false);assert(t.get('#bootStatus').textContent.includes('Canvas 2D недоступен'));assert.equal(t.get('main').attrs.inert,'');
-console.log('PASS 1.0.2: bundled startup, error banner, mobile sheet controls, actual room markup, restoration, corrupt storage protected, no ResizeObserver fallback, canvas failure');
+console.log('PASS 1.0.3: bundled startup, error banner, mobile sheet controls, actual room markup, restoration, corrupt storage protected, no ResizeObserver fallback, canvas failure');

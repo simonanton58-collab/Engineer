@@ -5,5 +5,5 @@ const make=(name)=>'<script data-source="'+name+'">\n'+read(name)+'\n</script>';
 // Separate inline scripts preserve global script semantics; every module is in the same HTML response.
 const bundle=[read('boot.js'),...sources.map(read)];if(bundle.some(s=>/<\/script/i.test(s)))throw Error('Script contains closing HTML tag');
 const html=read('index.template.html').replace('<!-- RELEASE_CSS -->\n',()=>read('style.css')).replace('<!-- RELEASE_JS -->',()=>['boot.js',...sources].map(make).join('\n'));
-for(const dest of ['index.html','mobile-1.0.2.html'])fs.writeFileSync(path.join(root,dest),html);
+for(const dest of ['index.html','mobile-1.0.3.html'])fs.writeFileSync(path.join(root,dest),html);
 console.log('Atomic HTML build:',Buffer.byteLength(html),'bytes; both entry points identical');
