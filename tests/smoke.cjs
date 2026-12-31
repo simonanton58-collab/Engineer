@@ -2,7 +2,7 @@ const vm=require('vm'),fs=require('fs'),assert=require('assert');
 const path=require('path');const root=path.resolve(__dirname,'..');
 const noop=()=>{};const c=new Proxy({measureText:t=>({width:String(t).length*6})}, {get:(t,k)=>t[k]||noop,set:(t,k,v)=>(t[k]=v,true)});const stat=new Map();const get=s=>{if(!stat.has(s))stat.set(s,{innerHTML:'',textContent:'',value:'',classList:{add:noop,remove:noop,toggle:noop},getContext:()=>c,getBoundingClientRect:()=>({width:393,height:450,x:0,y:0,left:0,top:0}),addEventListener:noop,setPointerCapture:noop,checkValidity:()=>true});return stat.get(s)};
 let local={};let sandbox={console,document:{querySelector:s=>get(s),querySelectorAll:()=>[]},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{},location:{protocol:'file:'},ResizeObserver:class{observe(){}},devicePixelRatio:1,setTimeout:noop,clearTimeout:noop,Math,Date,TextEncoder,atob,crypto:require('crypto').webcrypto};
-vm.createContext(sandbox);for(const n of ['passport-data.js','geometry.js','geometry3.js','mounting-geometry.js','hydraulics.js','catalog.js','engineer10.js','app.js','ifc.js','editor2.js','editor3.js','pdf.js','passport-ui.js','mounting-ui.js','hydraulics-ui.js','spatial-editor.js','mobile-layout.js','installation.js']){let code=fs.readFileSync(path.join(root,n),'utf8').replace('startEditor();','');vm.runInContext(code,sandbox,{filename:n})}const run=x=>vm.runInContext(x,sandbox);
+vm.createContext(sandbox);for(const n of ['passport-data.js','geometry.js','geometry3.js','mounting-geometry.js','hydraulics.js','catalog.js','engineer10.js','app.js','ifc.js','editor2.js','editor3.js','pdf.js','passport-ui.js','mounting-ui.js','hydraulics-ui.js','spatial-editor.js','mobile-layout.js','installation.js','render-cache.js']){let code=fs.readFileSync(path.join(root,n),'utf8').replace('startEditor();','');vm.runInContext(code,sandbox,{filename:n})}const run=x=>vm.runInContext(x,sandbox);
 run("project=fresh(); project.items.push({...CAT[0],id:'a',x:.5,y:.5,rot:0},{...CAT[2],id:'b',x:2,y:1.5,rot:0}); project.pipes.push({id:'c',system:'supply',diameter:25,z:1,orth:true,points:[{x:0,y:0,item:'a',side:2},{x:0,y:0,item:'b',side:2}]});");
 assert.equal(run('elbows(project.pipes[0])'),1);let before=run('length(project.pipes[0])');assert(before>0);run("project.items[1].x+=.5");assert(Math.abs(run('length(project.pipes[0])')-before-.5)<1e-8);assert(run('valid(clone(project))'));
 run("project.pipes=[];project.items=[];project.pipes.push({id:'rise',system:'supply',diameter:25,z:.5,orth:true,points:[G.p(1,1,.5),G.p(1,1,1.5),G.p(2,1,1.5)]})");
@@ -242,3 +242,15 @@ assert(run("project.pipes.length===0&&JSON.stringify(project)===batchBefore&&ins
 run("installBatchCommit()");
 assert(run("project.pipes.length===2&&!installBatchDraft&&valid(clone(project))"));
 console.log('PASS 1.0.6: passport clamp rule, grouping and spec, wall coordinates, fitting length, row alignment, gap and service review, wall PDF, priority batch and atomic accept');
+// 1.0.7: camera-only redraws reuse world geometry; direct mutations invalidate it.
+run("mode='3d';view='3d';selected=null;draw();const cached=render3State, cachedMounts=cached.maps.get('supports').get(project.pipes[0]);yaw+=.12;draw()");
+assert(run("render3State===cached && render3State.maps.get('supports').get(project.pipes[0])===cachedMounts && !render3Active"));
+run("project.pipes[0].support.interval+=10;draw()");
+assert(run("render3State!==cached && render3State.maps.get('supports').get(project.pipes[0])!==cachedMounts"));
+run("const cacheAfter=render3State;sectionState.axis='y';sectionState.at=.1;draw();sectionState.axis=null;draw()");
+assert(run("render3State===cacheAfter && !render3Active"));
+let rafCalls=0,rafPending=null,rafCancelled=0;sandbox.requestAnimationFrame=fn=>{rafCalls++;rafPending=fn;return rafCalls};sandbox.cancelAnimationFrame=()=>{rafCancelled++;rafPending=null};
+run("const oldFrames=render3State.frames;spatialScheduleDraw();spatialScheduleDraw();spatialScheduleDraw()");
+assert.equal(rafCalls,1);rafPending();assert(run("render3State.frames===oldFrames+1 && spatialFrame===null"));
+run("spatialScheduleDraw();spatialFlushDraw()");assert.equal(rafCancelled,1);assert(run("render3State.frames===oldFrames+2 && spatialFrame===null"));
+console.log('PASS 1.0.7: persistent geometry cache, mutation invalidation, section preserved, frame coalescing and final flush');

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const scripts=[...html.matchAll(/<script data-source="([^"]+)">\n([\s\S]*?)\n<\/script>/g)];
-assert.equal(scripts.length,20);
+assert.equal(scripts.length,21);
 function load(data={},options={}){
  const fields=new Map(),events={},saved={},warnings=[],node=()=>({innerHTML:'',textContent:'',value:'',style:{},hidden:false,attrs:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},setPointerCapture(){},getBoundingClientRect:()=>({width:393,height:450,x:0,y:0,left:0,top:0}),setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},append(){},checkValidity:()=>true});
  const ctx=new Proxy({measureText:t=>({width:String(t).length*6})},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)});
@@ -26,4 +26,4 @@ t.run("project.room.w=4.8;save()");assert.equal(JSON.parse(t.saved['engineer-v1'
 const saved=t.saved['engineer-v1'];t=load({'engineer-v1':saved},{noResizeObserver:true});assert.equal(t.run('project.room.w'),4.8);assert.equal(t.get('#bootStatus').hidden,true);
 t=load({'engineer-v1':'{broken','engineer-library-v3':'{broken'});assert.equal(t.get('#bootStatus').hidden,false);assert(t.get('#bootStatus').textContent.includes('защищены'));t.run('save(false);saveLibrary()');assert.deepEqual(t.saved,{});
 t=load({}, {noCanvas:true});assert.equal(t.get('#bootStatus').hidden,false);assert(t.get('#bootStatus').textContent.includes('Canvas 2D недоступен'));assert.equal(t.get('main').attrs.inert,'');
-console.log('PASS 1.0.6: bundled startup, error banner, mobile sheet controls, actual room markup, restoration, corrupt storage protected, no ResizeObserver fallback, canvas failure');
+console.log('PASS 1.0.7: bundled startup, error banner, mobile sheet controls, actual room markup, restoration, corrupt storage protected, no ResizeObserver fallback, canvas failure');
