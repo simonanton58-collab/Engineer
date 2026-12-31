@@ -184,3 +184,24 @@ assert(run('JSON.stringify(project)!==pipeBefore'));
 run("spatialDown(finger(2,50,50));spatialMove(finger(2,70,100));spatialUp(finger(2,70,100));spatialUp(finger(1,q1.x,q1.y));");
 assert(run('JSON.stringify(project)===pipeBefore&&past.length===histBefore&&selected===null'));
 console.log('PASS 1.0.3: anchored pinch/twist/pan, zoom bounds, orbit, touch cancellation, no false placement, rollback of in-flight endpoint edit');
+
+// 1.0.4: Quick bar, magnetic picking, automatic route preview, realistic geometry and dimensions.
+run("project=fresh();project.items.push(mt('qa',.3,1,.8,'+x',1,'G 3/4','female'),mt('qb',3.3,1,.8,'-x',0,'G 3/4','male'));setMode('3d');fit();showMountDims=false;spatialSelect({kind:'port',id:'qa',port:0});");
+assert(get('#spatialQuick').innerHTML.includes('Автотрасса'));
+run("spatialStartPort(item('qa'),0,true);const qh=spatialCam.project(worldPort(item('qb'),0));const qp={x:qh.x+19,y:qh.y};const preDraft=JSON.stringify(project),preHistory=past.length;");
+assert(run("spatialMagnet(qp).id==='qb'"));
+run("spatialTapPipe(qp,spatialMagnet(qp));");
+assert(run("autoDraft&&autoDraft.draft.points.length>=2&&project.pipes.length===0&&JSON.stringify(project)===preDraft&&past.length===preHistory"));
+assert(get('#spatialQuick').innerHTML.includes('Применить трассу'));
+run("spatialAcceptAuto()");
+assert(run("!autoDraft&&project.pipes.length===1&&project.pipes[0].points[0].item==='qa'&&project.pipes[0].points.at(-1).item==='qb'&&past.length===preHistory+1"));
+assert(get('#spatialQuick').innerHTML.includes('Длина'));
+run("undo();setMode('3d');spatialStartPort(item('qa'),0);const qm=spatialCam.project(worldPort(item('qb'),0));spatialHover={x:qm.x+18,y:qm.y};const beforeHover=JSON.stringify(project);draw();");
+assert(run("JSON.stringify(project)===beforeHover&&spatialDraft.length===1"));
+run("spatialTapPipe(spatialHover,spatialMagnet(spatialHover));spatialFinish()");
+assert(run("project.pipes[0].points.at(-1).item==='qb'&&valid(clone(project))"));
+run("project=fresh();project.items.push({...CAT.find(c=>c.type==='coupling'),id:'dim-ob',x:3.2,y:1,z:1,rot:0});project.pipes.push({id:'dim-r',system:'supply',diameter:25,z:1,orth:false,points:[G.p(3,1.035,1),G.p(3,2,1)]});selected='dim-r';spatialPart={kind:'node',index:0};");
+assert(run("mountDimensions().some(d=>d.name==='Стена X ＋'&&Math.abs(d.d-1.2)<1e-8)&&mountDimensions().some(d=>d.name==='От пола'&&d.d===1)&&mountDimensions().some(d=>d.name==='До грани оборудования'&&Math.abs(d.d-.2)<1e-8)"));
+assert(run("['elbow45','elbow90','tee','coupling','reducer','union','valve','checkValve'].every(type=>{const e=CAT.find(c=>c.type===type);const m=itemMeshes({...e,x:0,y:0,z:0,rot:0});return m.length>=2&&m.every(q=>q.v.every(p=>[p.x,p.y,p.z].every(Number.isFinite)))})"));
+assert(run("(()=>{const f={a:G.p(0,1,1),p:G.p(1,1,1),b:G.p(1,2,1),angle:90,diam:25,system:'supply'};return autoFittingMeshes(f)[0].v.length>100})()"));
+console.log('PASS 1.0.4: magnetic port selection, non-mutating route preview, single undo, persistent connection, quick actions, model-face dimensions, swept fitting mesh');

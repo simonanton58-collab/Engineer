@@ -95,3 +95,7 @@ body.focus-model #panelShell[data-sheet="closed"]{display:none}
 @media(min-width:851px){body.focus-model.focus-inspector #panelShell[data-sheet="half"]{display:flex}}
 
 @media(max-width:850px) and (max-height:480px){main[data-sheet="half"]{grid-template-rows:0px minmax(0,1fr) 46px auto}main[data-sheet="half"] #workspace{visibility:hidden;overflow:hidden}}
+
+#spatialQuick{display:flex;flex:0 0 auto;align-items:center;gap:6px;padding:6px 8px;overflow-x:auto;background:#f9fbfc;border-top:1px solid #d5e0e5;scrollbar-width:thin}
+#spatialQuick[hidden]{display:none!important}#spatialQuick button{flex:none;white-space:nowrap;min-height:38px;padding:7px 12px;font-size:13px}#spatialQuick .quick-prompt{flex:none;color:#405961;font-size:13px;font-weight:600}
+@media(max-width:850px){#spatialQuick{padding:4px 6px;gap:4px}#spatialQuick button{min-height:42px;padding:6px 10px;font-size:12px}}

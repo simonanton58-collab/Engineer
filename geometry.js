@@ -71,15 +71,47 @@ function collisionReport(){const out=[],room=project.room,ss=project.pipes.flatM
  return out}
 function meshBox(x,y,z,w,d,h,color){const v=[G.p(x,y,z),G.p(x+w,y,z),G.p(x+w,y+d,z),G.p(x,y+d,z),G.p(x,y,z+h),G.p(x+w,y,z+h),G.p(x+w,y+d,z+h),G.p(x,y+d,z+h)];return {v,f:[[3,2,1,0],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]],color}}
 function meshTube(a,b,ra,rb,color,n=12){const dir=G.unit(G.sub(b,a));if(G.distance(a,b)<1e-6)return null;const u=G.unit(G.cross(Math.abs(dir.z)<.9?G.p(0,0,1):G.p(1,0,0),dir)),v=G.cross(dir,u),verts=[];for(const [p,r] of [[a,ra],[b,rb]])for(let i=0;i<n;i++){const t=i*2*Math.PI/n;verts.push(G.add(p,G.add(G.mul(u,r*Math.cos(t)),G.mul(v,r*Math.sin(t)))))}const f=[[...Array(n).keys()].reverse(),[...Array(n).keys()].map(i=>i+n)];for(let i=0;i<n;i++){const j=(i+1)%n;f.push([i,j,j+n,i+n])}return {v:verts,f,color}}
-function itemMeshes(e){const w=e.w,d=e.d,h=e.h,color=CAT.find(c=>c.type===e.type).color,M=[],box=(x,y,z,W,D,H,c=color)=>M.push(meshBox(x,y,z,W,D,H,c)),tube=(a,b,r1,r2,c=color)=>{const m=meshTube(a,b,r1,r2,c);if(m)M.push(m)},p=G.p,rad=Math.min(w,d)/2,metal='#b7c1c5',brass='#c9a46c',dark='#425363';
+// A swept round body with shared rings, not disconnected cylinders.
+function meshSweep(points,radius,color,n=12){
+ if(points.length<2)return null;const v=[],f=[];
+ for(let i=0;i<points.length;i++){const tangent=G.unit(G.sub(points[Math.min(i+1,points.length-1)],points[Math.max(0,i-1)]));let u=G.unit(G.cross(Math.abs(tangent.z)<.9?G.p(0,0,1):G.p(1,0,0),tangent));if(i){const old=G.sub(v[(i-1)*n],points[i-1]);const projected=G.sub(old,G.mul(tangent,G.dot(old,tangent)));if(G.norm(projected)>1e-8)u=G.unit(projected)}const w=G.cross(tangent,u);for(let j=0;j<n;j++){const a=j*Math.PI*2/n;v.push(G.add(points[i],G.add(G.mul(u,radius*Math.cos(a)),G.mul(w,radius*Math.sin(a)))))}}
+ f.push([...Array(n).keys()].reverse());for(let i=0;i<points.length-1;i++)for(let j=0;j<n;j++){const k=(j+1)%n;f.push([i*n+j,i*n+k,(i+1)*n+k,(i+1)*n+j])}f.push([...Array(n).keys()].map(j=>(points.length-1)*n+j));return {v,f,color,noOutline:true}
+}
+function curvedFitting(a,c,b,r,color){const pts=Array.from({length:11},(_,i)=>{const t=i/10;return G.lerp(G.lerp(a,c,t),G.lerp(c,b,t),t)});return meshSweep(pts,r,color)}
+function compactFittingMeshes(e){
+ const ps=portsOf(e),pts=ps.map(q=>G.p(q.x*e.w,q.y*e.d,q.z*e.h)),M=[],brass='#c5a16b',steel='#aebcc4',red='#b64740',body='#b28b53';
+ const tube=(a,b,ra,rb,c=brass,n=12)=>{const m=meshTube(a,b,ra,rb,c,n);if(m){m.noOutline=n!==6;M.push(m)}};
+ const a=pts[0],b=pts[1];if(!a||!b)return null;
+ const r0=ps[0].diam/2000,r1=ps[1].diam/2000,L=G.distance(a,b),mid=G.lerp(a,b,.5);
+ if(L<1e-6)return null;
+ const collar=(p,q,r)=>{const f=Math.min(.23,Math.max(.06,r*1.1/G.distance(p,q)));tube(p,G.lerp(p,q,f),r*1.32,r*1.32,steel)};
+ if(e.type==='elbow90'){const c=G.p(b.x,a.y,a.z),m=curvedFitting(a,c,b,Math.max(r0,r1)*1.12,brass);if(m)M.push(m);collar(a,c,r0);collar(b,c,r1)}
+ else if(e.type==='elbow45'){tube(a,b,r0*1.14,r1*1.14);collar(a,b,r0);collar(b,a,r1)}
+ else if(e.type==='tee'&&pts[2]){tube(a,b,r0*1.13,r1*1.13);tube(mid,pts[2],ps[2].diam/2000*1.16,ps[2].diam/2000*1.16);collar(a,b,r0);collar(b,a,r1);collar(pts[2],mid,ps[2].diam/2000)}
+ else {tube(a,b,r0*1.12,r1*1.12,body);collar(a,b,r0);collar(b,a,r1);
+ const r=Math.max(r0,r1);if(e.type==='union'||e.type==='coupling'||e.type==='checkValve'||e.type==='valve'){tube(G.lerp(a,b,.32),G.lerp(a,b,.68),r*(e.type==='union'?1.95:1.55),r*(e.type==='union'?1.95:1.55),e.type==='union'?steel:brass,6)}
+ if(e.type==='valve'){const top=G.p(mid.x,mid.y,Math.max(mid.z,e.h*.78));tube(mid,top,r*.55,r*.55,steel);M.push(meshBox(e.w*.15,e.d*.39,Math.min(e.h*.88,top.z),e.w*.7,e.d*.22,e.h*.10,red))}
+ if(e.type==='filter'){const q=G.p(e.w*.72,mid.y,e.h*.12);tube(mid,q,r*1.25,r*1.25);tube(q,G.lerp(q,mid,.13),r*1.45,r*1.45,steel,6)}
+ }
+ return M
+}
+function itemMeshes(e){const w=e.w,d=e.d,h=e.h,color=CAT.find(c=>c.type===e.type).color,M=[],box=(x,y,z,W,D,H,c=color)=>M.push(meshBox(x,y,z,W,D,H,c)),tube=(a,b,r1,r2,c=color)=>{const m=meshTube(a,b,r1,r2,c);if(m)M.push(m)},p=G.p,rad=Math.min(w,d)/2,metal='#b7c1c5',brass='#c9a46c',dark='#425363',compact=['elbow45','elbow90','tee','coupling','reducer','union','checkValve','valve','filter'].includes(e.type)?compactFittingMeshes(e):null;
  if(['tank','indirectTank','expansion','separator'].includes(e.type)){const r=rad*.92;tube(p(w/2,d/2,h*.11),p(w/2,d/2,h*.89),r,r,color);tube(p(w/2,d/2,0),p(w/2,d/2,h*.11),r*.63,r,color);tube(p(w/2,d/2,h*.89),p(w/2,d/2,h),r,r*.63,color);if(e.type==='indirectTank'){box(w*.24,d*.91,h*.55,w*.52,d*.06,h*.13,'#425363');tube(p(w/2,d/2,h*.2),p(w/2,d/2,h*.23),r*1.03,r*1.03,metal)}if(e.type==='expansion')tube(p(w/2,d/2,h*.47),p(w/2,d/2,h*.53),r*1.03,r*1.03,metal)}
+ else if(compact){M.push(...compact)}
  else if(FIT_TYPES.has(e.type)||['valve','filter'].includes(e.type)){const defs=portsOf(e),center=p(w/2,d/2,h/2),r=Math.min(w,d,h)*.22;defs.forEach(q=>{const edge=p(q.x*w,q.y*d,q.z*h);tube(center,edge,r,Math.min(r*1.15,q.diam/2000),brass)});tube(p(w/2,d/2,h*.32),p(w/2,d/2,h*.68),r*1.4,r*1.4,metal);if(['valve','checkValve','filter'].includes(e.type))box(w*.25,d*.37,h*.78,w*.5,d*.26,h*.16,'#b34f45');if(e.type==='safety'){tube(p(w*.27,d*.5,h*.38),p(w*.27,d*.5,h*.95),r,r,brass);tube(p(w*.75,d*.5,h*.3),p(w*.75,d*.5,h*.85),r,r,metal);}}
  else if(e.type==='manifold'||e.type==='floorManifold'){tube(p(0,d/2,h*.6),p(w,d/2,h*.6),Math.min(d,h)*.23,Math.min(d,h)*.23,brass);for(const q of portsOf(e).filter(x=>x.dir==='-z')){tube(p(q.x*w,d/2,h*.6),p(q.x*w,d/2,0),d*.12,d*.12,metal);box(q.x*w-w*.025,d*.28,h*.12,w*.05,d*.44,h*.12,'#ba5149');if(e.type==='floorManifold')tube(p(q.x*w,d/2,h*.6),p(q.x*w,d/2,h*.97),d*.10,d*.10,'#c7e2e5')}}
  else if(e.type==='pump'||e.type==='mixingGroup'){const r=Math.min(w,d)*.33;tube(p(w/2,d*.15,h*.5),p(w/2,d*.85,h*.5),r,r,dark);tube(p(w/2,d/2,0),p(w/2,d/2,h),r*.4,r*.4,metal);tube(p(w/2,d*.85,h*.5),p(w/2,d*.96,h*.5),r*.8,r*.8,'#243444');if(e.type==='mixingGroup'){tube(p(w*.12,d/2,0),p(w*.12,d/2,h),r*.3,r*.3,brass);tube(p(w*.88,d/2,0),p(w*.88,d/2,h),r*.3,r*.3,brass);box(w*.06,d*.3,h*.75,w*.88,d*.4,h*.12,metal)}}
  else{box(0,0,0,w,d,h,color);if(['boiler','floorBoiler'].includes(e.type)){box(w*.08,d*.97,h*.08,w*.84,d*.03,h*.18,dark);box(w*.28,d*.99,h*.12,w*.44,d*.01,h*.07,'#7dc5c8');for(let i=0;i<4;i++)box(w*(.12+i*.20),d*.98,h*.77,w*.11,d*.02,h*.015,metal)}if(e.type==='cabinet')box(w*.88,d*.98,h*.40,w*.04,d*.02,h*.19,dark)}
- for(const q of portsOf(e)){const a=p(q.x*w,q.y*d,q.z*h),sign=q.dir[0]==='-'?-1:1,axis=q.dir[1],b={...a};b[axis]+=sign*Math.min(.035,q.diam/1000);tube(a,b,q.diam/2000*1.35,q.diam/2000*1.35,brass)}
+ for(const q of portsOf(e)){if(compact)continue;const a=p(q.x*w,q.y*d,q.z*h),sign=q.dir[0]==='-'?-1:1,axis=q.dir[1],b={...a};b[axis]+=sign*Math.min(.035,q.diam/1000);tube(a,b,q.diam/2000*1.35,q.diam/2000*1.35,brass)}
  return M.map(m=>({...m,v:m.v.map(v=>localPoint(e,v.x,v.y,v.z))}));}
-function autoFittingMeshes(f){const color='#c2a16a',r=f.diam/2000;let dirs=[];if(f.a&&f.b)dirs=[G.unit(G.sub(f.a,f.p)),G.unit(G.sub(f.b,f.p))];else if(f.dirs){dirs=[f.dirs[0],G.mul(f.dirs[0],-1)];if(f.type.includes('Тройник'))dirs.push(f.dirs[1])}return dirs.map((v,i)=>{const rad=(f.legDiameters?.[i]??(i===1&&f.other?f.other:f.diam))/2000;return meshTube(f.p,G.add(f.p,G.mul(v,fittingFace(f,rad*2000))),r*1.35,rad*1.28,color)}).filter(Boolean)}
+function autoFittingMeshes(f){const color='#c2a16a',r=f.diam/2000;let dirs=[];if(f.a&&f.b)dirs=[G.unit(G.sub(f.a,f.p)),G.unit(G.sub(f.b,f.p))];else if(f.dirs){dirs=[f.dirs[0],G.mul(f.dirs[0],-1)];if(f.type.includes('Тройник'))dirs.push(f.dirs[1])}if(!dirs.length)return [];
+ const radii=dirs.map((v,i)=>(f.legDiameters?.[i]??(i===1&&f.other?f.other:f.diam))/2000),ends=dirs.map((v,i)=>G.add(f.p,G.mul(v,fittingFace(f,radii[i]*2000)))),out=[];
+ if(f.a&&f.b&&f.angle<170){const m=curvedFitting(ends[0],f.p,ends[1],r*1.18,color);if(m)out.push(m)}
+ else if(dirs.length===2&&!f.endpoint){const m=meshTube(ends[0],ends[1],radii[0]*1.18,radii[1]*1.18,color);if(m)out.push(m)}
+ else dirs.forEach((v,i)=>{const m=meshTube(f.p,ends[i],radii[i]*1.16,radii[i]*1.16,color);if(m)out.push(m)});
+ ends.forEach((p,i)=>{const len=G.distance(p,f.p),q=G.lerp(p,f.p,Math.min(.25,radii[i]*.85/(len||1))),m=meshTube(q,p,radii[i]*1.32,radii[i]*1.32,'#b1bfc5',12);if(m)out.push(m)});return out
+}
+
 
 function allJoints(routes){const out=joints(routes);for(const r of routes){for(const [side,v] of [r.points[0],r.points.at(-1)].entries()){if(activeConnector(r,side))continue;const e=v.item&&item(v.item),q=e&&Number.isInteger(v.port)&&portsOf(e)[v.port];if(!q||q.diam===r.diameter)continue;const dir=worldDirection(e,v.port),p=G.add(nodePoint(v,r),G.mul(dir,Math.max(.012,r.diameter/1000*.8)));out.push({p,type:'Переходник',diam:r.diameter,other:q.diam,system:r.system,routes:[r.id],endpoint:true,dirs:[dir]})}}return out}
 
