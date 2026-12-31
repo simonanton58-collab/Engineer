@@ -83,7 +83,7 @@ assert(run("G.distance(spatialCam.unproject(spatialCam.project(G.p(1.2,1.4,.8)),
 run("spatialPart=spatialSetLength(pipe('spp'),0,1.2,'end')");assert(Math.abs(run("G.distance(routeGeometry(pipe('spp'))[0],routeGeometry(pipe('spp'))[1])")-1.2)<1e-8);
 run("spatialPart={kind:'node',index:0};draw();const sh=spatialHandles.find(h=>h.axis==='z'),sv=spatialCam.vector('z');const se=(x,y)=>({pointerId:1,clientX:x,clientY:y});const oldZ=routeGeometry(pipe('spp'))[0].z;spatialDown(se(sh.screen.x,sh.screen.y));spatialMove(se(sh.screen.x+sv.x*.2,sh.screen.y+sv.y*.2));spatialUp(se(sh.screen.x+sv.x*.2,sh.screen.y+sv.y*.2));");
 assert(Math.abs(run("routeGeometry(pipe('spp'))[0].z-oldZ")-.2)<1e-8);run('undo()');assert(Math.abs(run("routeGeometry(pipe('spp'))[0].z-oldZ"))<1e-8);
-run("spatialTool='pipe';spatialDraft=[];spatialTapPipe(null,{kind:'port',id:'spboiler',port:0});spatialExtend('-z',300);spatialExtend('+x',500);spatialFinish();");
+run("wallRouting=false;spatialTool='pipe';spatialDraft=[];spatialTapPipe(null,{kind:'port',id:'spboiler',port:0});spatialExtend('-z',300);spatialExtend('+x',500);spatialFinish();");
 assert.equal(run('project.pipes.length'),2);assert.equal(run('project.pipes[1].points[0].item'),'spboiler');assert(run('valid(clone(project))'));assert(run('routeBends(project.pipes[1]).length>=1'));
 assert.throws(()=>run("spatialMoveRoute(project.pipes[1],{kind:'node',index:0},G.p(.1,0,0))"),/привязан/);
 run("const spRoute=project.pipes[1];const spGeo=routeGeometry(spRoute);spatialMoveRoute(spRoute,{kind:'node',index:spGeo.length-1},G.p(0,.1,0));const spStart=routeGeometry(spRoute)[0];spatialMoveItem(item('spboiler'),G.p(.1,0,0));");
@@ -186,7 +186,7 @@ assert(run('JSON.stringify(project)===pipeBefore&&past.length===histBefore&&sele
 console.log('PASS 1.0.3: anchored pinch/twist/pan, zoom bounds, orbit, touch cancellation, no false placement, rollback of in-flight endpoint edit');
 
 // 1.0.4: Quick bar, magnetic picking, automatic route preview, realistic geometry and dimensions.
-run("project=fresh();project.items.push(mt('qa',.3,1,.8,'+x',1,'G 3/4','female'),mt('qb',3.3,1,.8,'-x',0,'G 3/4','male'));setMode('3d');fit();showMountDims=false;spatialSelect({kind:'port',id:'qa',port:0});");
+run("wallRouting=false;project=fresh();project.items.push(mt('qa',.3,1,.8,'+x',1,'G 3/4','female'),mt('qb',3.3,1,.8,'-x',0,'G 3/4','male'));setMode('3d');fit();showMountDims=false;spatialSelect({kind:'port',id:'qa',port:0});");
 assert(get('#spatialQuick').innerHTML.includes('Автотрасса'));
 run("spatialStartPort(item('qa'),0,true);const qh=spatialCam.project(worldPort(item('qb'),0));const qp={x:qh.x+19,y:qh.y};const preDraft=JSON.stringify(project),preHistory=past.length;");
 assert(run("spatialMagnet(qp).id==='qb'"));
@@ -205,3 +205,18 @@ assert(run("mountDimensions().some(d=>d.name==='Стена X ＋'&&Math.abs(d.d-
 assert(run("['elbow45','elbow90','tee','coupling','reducer','union','valve','checkValve'].every(type=>{const e=CAT.find(c=>c.type===type);const m=itemMeshes({...e,x:0,y:0,z:0,rot:0});return m.length>=2&&m.every(q=>q.v.every(p=>[p.x,p.y,p.z].every(Number.isFinite)))})"));
 assert(run("(()=>{const f={a:G.p(0,1,1),p:G.p(1,1,1),b:G.p(1,2,1),angle:90,diam:25,system:'supply'};return autoFittingMeshes(f)[0].v.length>100})()"));
 console.log('PASS 1.0.4: magnetic port selection, non-mutating route preview, single undo, persistent connection, quick actions, model-face dimensions, swept fitting mesh');
+
+// Wall routing: wall band, short endpoint leads, support metadata and no silent fallback.
+run("project=fresh();project.items.push(mt('wa',.3,.12,.8,'+x',1,'G 3/4','female'),mt('wb',3.3,.12,.8,'-x',0,'G 3/4','male'));wallRouting=true;const wc={a:{item:'wa',port:0},b:{item:'wb',port:0},system:'supply',diameter:25,insulation:0,gap:20,wall:true,wallGap:80,wallStep:600};const wr=routeSolve(wc)");
+assert(run("wr.wallMount.gap===80&&wr.support.type==='clamp'&&wr.support.interval===600&&!wallUnsupported(wr).length"));
+assert(run("routeGeometry(wr).some(p=>p.y<.1)"));
+run("project.pipes.push(wr);");
+assert(run("supportPlan(wr).some(s=>s.q&&s.q.y===0)&&valid(clone(project))"));
+run("project.pipes=[];item('wa').y=1.2;item('wb').y=1.2;");
+assert.throws(()=>run("routeSolve(wc)"),/Пристенный маршрут не найден|приблизьте оборудование/i);
+assert(run("(()=>{const q=wallSnapPoint(G.p(2,.8,1),25,80);return Math.abs(q.y-.0925)<1e-8})()"));
+run("spatialTool='pipe';spatialDraft=[G.p(1,1,1),G.p(3,1,1)];");
+assert.throws(()=>run("spatialFinish()"),/Участок в воздухе/);
+run("spatialDraft=[G.p(1,.0925,1),G.p(3,.0925,1)];spatialFinish()");
+assert(run("project.pipes[0].support.type==='clamp'&&!wallUnsupported(project.pipes[0]).length"));
+console.log('PASS 1.0.5: wall-bound A*, clamp geometry, short leads, impossible route rejected, manual wall snap and blocked floating run');
